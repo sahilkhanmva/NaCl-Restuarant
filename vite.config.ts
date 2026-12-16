@@ -1,0 +1,57 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import fs from 'fs';
+import path from 'path';
+import {defineConfig} from 'vite';
+
+export default defineConfig(() => {
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      // Copies src/assets and root static folders (css, js, assets) into dist/
+      // so vanilla HTML/CSS/JS files resolve in production builds.
+      {
+        name: 'copy-unbundled-src-assets',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const foldersToCopy = [
+            ['src/assets', 'src/assets'],
+            ['css', 'css'],
+            ['js', 'js'],
+            ['assets', 'assets'],
+          ];
+          for (const [srcRel, destRel] of foldersToCopy) {
+            const srcPath = path.resolve(__dirname, srcRel);
+            const destPath = path.resolve(distDir, destRel);
+            if (fs.existsSync(distDir) && fs.existsSync(srcPath)) {
+              fs.cpSync(srcPath, destPath, {recursive: true, force: true});
+            }
+          }
+        },
+      },
+    ],
+    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
+    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+    },
+    resolve: {
+      dedupe: ['react', 'react-dom'],
+      alias: {
+        '@': path.resolve(__dirname, '.'),
+      },
+    },
+    server: {
+      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+  };
+});

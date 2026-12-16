@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NaCl Restaurant — Burhanpur | The Choice Is Easy When It's Real Food.</title>
+    <meta
+      name="description"
+      content="THE CHOICE IS EASY WHEN IT'S REAL FOOD. Signature dining, craft drinks, pre-order table builder, and reservations in Burhanpur."
+    />
+    <meta property="og:title" content="NaCl Restaurant — Burhanpur" />
+    <meta
+      property="og:description"
+      content="THE CHOICE IS EASY WHEN IT'S REAL FOOD. Contemporary kitchen & bar in Burhanpur."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Google Fonts: Wide heavy sans (Syne), Condensed poster (Barlow Condensed), Body (DM Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="css/style.css" />
+    <script defer src="js/data.js"></script>
+    <script defer src="js/main.js"></script>
+  </head>
+  <body>
+    <!-- Sticky Floating Navigation Bar -->
+    <header class="site-header" role="banner">
+      <nav class="nav-capsule" aria-label="Primary navigation">
+        <a href="#hero" class="nav-brand" aria-label="NaCl Restaurant Home">
+          <img
+            id="nav-brand-logo"
+            class="nav-brand-logo"
+            src="/assets/aistudio/logo-BPx9bObO_46ae46e6.png"
+            alt="NaCl Restaurant logo"
+            width="42"
+            height="42"
+          />
+          <span id="nav-brand-wordmark" class="nav-brand-wordmark">NaCl</span>
+        </a>
+
+        <ul id="nav-links" class="nav-links"></ul>
+
+        <div class="nav-actions">
+          <a id="nav-cta" href="#booking" class="btn-nav-cta">
+            <span data-cta-label>Book a Table</span>
+            <span class="btn-nav-cta-arrow" aria-hidden="true">→</span>
+          </a>
+
+          <button
+            id="nav-mobile-toggle"
+            class="nav-mobile-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+      <div class="mobile-drawer-panel" role="dialog" aria-label="Mobile menu">
+        <ul id="mobile-drawer-links" class="mobile-drawer-links"></ul>
+        <div id="mobile-drawer-meta" class="mobile-drawer-meta"></div>
+      </div>
+    </div>
+
+    <!-- Main 10 Sections (Hydrated from js/data.js) -->
+    <main id="sections-root"></main>
+
+    <!-- Footer -->
+    <footer class="site-footer" aria-label="Footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <h2 id="footer-brand" class="footer-brand">NaCl Restaurant</h2>
+            <p id="footer-tagline" class="footer-tagline">THE CHOICE IS EASY WHEN IT'S REAL FOOD.</p>
+            <p id="footer-address" class="footer-list"></p>
+          </div>
+
+          <div>
+            <h3 class="footer-heading">Opening Hours</h3>
+            <ul id="footer-hours-list" class="footer-list"></ul>
+          </div>
+
+          <div>
+            <h3 class="footer-heading">Contact &amp; Reservations</h3>
+            <ul id="footer-contact-list" class="footer-list"></ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span id="footer-copyright"></span>
+          <span>naclburhanpur.com</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
