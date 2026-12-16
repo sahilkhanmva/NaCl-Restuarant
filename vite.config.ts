@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const rootDir = import.meta.dirname;
+
 export default defineConfig(() => {
   return {
     plugins: [
@@ -18,7 +20,7 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const distDir = path.resolve(rootDir, 'dist');
           const foldersToCopy = [
             ['src/assets', 'src/assets'],
             ['css', 'css'],
@@ -26,7 +28,7 @@ export default defineConfig(() => {
             ['assets', 'assets'],
           ];
           for (const [srcRel, destRel] of foldersToCopy) {
-            const srcPath = path.resolve(__dirname, srcRel);
+            const srcPath = path.resolve(rootDir, srcRel);
             const destPath = path.resolve(distDir, destRel);
             if (fs.existsSync(distDir) && fs.existsSync(srcPath)) {
               fs.cpSync(srcPath, destPath, {recursive: true, force: true});
@@ -43,7 +45,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(rootDir, '.'),
       },
     },
     server: {
