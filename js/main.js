@@ -239,6 +239,8 @@
 
     const img = document.createElement("img");
     img.alt = dish.name;
+    img.decoding = "async";
+    img.onerror = () => img.remove();
     img.src = dish.imageThumb || dish.image;
     container.prepend(img);
 
@@ -254,6 +256,15 @@
         hiRes.onload = swap;
       }
     }
+  }
+
+  function extractYouTubeId(url) {
+    if (!url || typeof url !== "string") return "";
+    const trimmed = url.trim();
+    const match = trimmed.match(
+      /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+    );
+    return match ? match[1] : "";
   }
 
   function buildHeroMarkup() {
@@ -488,10 +499,29 @@
       })
       .join("");
 
-    return `
-      <section id="kitchen" class="section-shell kitchen-section surface-cream" aria-labelledby="heading-kitchen">
-        <div class="container kitchen-container">
-          <div class="kitchen-stage">
+    const rawVideoUrl = k.videoSrc || k.videoMobileSrc || "";
+    const ytId = extractYouTubeId(rawVideoUrl);
+    const ytEmbedSrc = ytId
+      ? `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&rel=0&modestbranding=1&playsinline=1`
+      : "";
+    const ytPoster = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : "";
+
+    const stageMediaHtml = ytId
+      ? `
+            <div class="kitchen-video-frame-wrap" aria-hidden="true">
+              <img class="kitchen-video-poster" src="${k.posterImage || ytPoster}" alt="" loading="lazy" />
+              <iframe
+                class="kitchen-video-iframe"
+                src="${ytEmbedSrc}"
+                title="NaCl Kitchen &amp; Combos Video"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                referrerpolicy="strict-origin-when-cross-origin"
+                loading="lazy"
+                tabindex="-1"
+              ></iframe>
+            </div>
+        `
+      : `
             <video
               class="kitchen-video"
               muted
@@ -503,8 +533,15 @@
               data-src-mobile="${k.videoMobileSrc || k.videoSrc || ""}"
               aria-hidden="true"
             ></video>
+        `;
+
+    return `
+      <section id="kitchen" class="section-shell kitchen-section surface-cream" aria-labelledby="heading-kitchen">
+        <div class="container kitchen-container">
+          <div class="kitchen-stage">
+            ${stageMediaHtml}
             <div class="kitchen-scrim" aria-hidden="true"></div>
-            <span class="kitchen-video-badge" id="kitchen-video-status">LIVE LINE · VIDEO READY</span>
+            <span class="kitchen-video-badge" id="kitchen-video-status">${ytId ? "LIVE LINE · PLAYING" : "LIVE LINE · VIDEO READY"}</span>
 
             <div class="kitchen-copy">
               <div class="kitchen-eyebrow">${k.eyebrow}</div>
@@ -1250,6 +1287,7 @@
     if (!container || !Array.isArray(data.sections)) return;
 
     container.innerHTML = data.sections
+      .filter((sec) => !sec.hidden)
       .map((sec) => {
         if (sec.id === "hero") {
           return buildHeroMarkup();
@@ -3764,20 +3802,30 @@
       updateMailtoHref(state.lastRefId);
 
       try {
-        localStorage.setItem(
-          "nacl_last_booking",
-          JSON.stringify({
-            refId: state.lastRefId,
-            date: activeDay.fullLabel,
-            time: state.timeLabel,
-            guests: state.guests,
-            zone: zone.name,
-            name: state.name,
-            phone: state.phone,
-            preOrder: window.NACL_PREORDER || null,
-            requestedAt: new Date().toISOString()
-          })
-        );
+        const bookingRecord = {
+          refId: state.lastRefId,
+          date: activeDay.fullLabel,
+          time: state.timeLabel,
+          guests: state.guests,
+          zone: zone.name,
+          name: state.name,
+          phone: state.phone,
+          preOrder: window.NACL_PREORDER || null,
+          status: "Requested",
+          requestedAt: new Date().toISOString()
+        };
+        localStorage.setItem("nacl_last_booking", JSON.stringify(bookingRecord));
+
+        const existingRaw = localStorage.getItem("nacl_bookings_log");
+        const existingLog = existingRaw ? JSON.parse(existingRaw) : [];
+        const nextLog = Array.isArray(existingLog) ? [bookingRecord, ...existingLog].slice(0, 200) : [bookingRecord];
+        localStorage.setItem("nacl_bookings_log", JSON.stringify(nextLog));
+
+        if (typeof BroadcastChannel !== "undefined") {
+          const ch = new BroadcastChannel("nacl_admin_sync");
+          ch.postMessage({ type: "booking-added", booking: bookingRecord });
+          ch.close();
+        }
       } catch (_) {
         // Ignore storage quota / privacy mode restrictions
       }
@@ -3884,5 +3932,24 @@
     initNavigation();
     initScrollSpy();
     initFooter();
+
+    // Auto-refresh public preview tab if changes are saved from /admin in another tab
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === "nacl_cms_overrides") {
+        window.location.reload();
+      }
+    });
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const syncChannel = new BroadcastChannel("nacl_admin_sync");
+        syncChannel.addEventListener("message", (ev) => {
+          if (ev.data && ev.data.type === "cms-updated") {
+            window.location.reload();
+          }
+        });
+      } catch (_) {
+        // Ignore unsupported BroadcastChannel contexts
+      }
+    }
   });
 })();

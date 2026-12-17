@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>NaCl Restaurant — Control Center</title>
+    <link rel="icon" type="image/png" href="/assets/aistudio/logo-BPx9bObO_46ae46e6.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="/css/admin.css?v=20261217d" />
+    <script defer src="/js/data.js?v=20261217d"></script>
+    <script defer src="/js/admin.js?v=20261217d"></script>
+  </head>
+  <body>
+    <div id="admin-shell" class="admin-shell">
+      <div id="admin-backdrop" class="admin-backdrop" aria-hidden="true"></div>
+
+      <!-- Left Navigation Sidebar -->
+      <aside id="admin-sidebar" class="admin-sidebar" aria-label="Admin sections">
+        <div class="admin-brand">
+          <img
+            src="/assets/aistudio/logo-BPx9bObO_46ae46e6.png"
+            alt="NaCl logo"
+            class="admin-brand-logo"
+            width="36"
+            height="36"
+          />
+          <div class="admin-brand-text">
+            <span class="admin-brand-name">NaCl Control</span>
+            <span class="admin-brand-sub">Burhanpur · Site Manager</span>
+          </div>
+        </div>
+
+        <nav id="admin-nav" class="admin-nav" aria-label="Dashboard navigation"></nav>
+
+        <div class="admin-sidebar-foot">
+          <button type="button" id="btn-sidebar-export-js" class="admin-btn admin-btn-secondary admin-btn-full">
+            Download js/data.js
+          </button>
+          <a href="/" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-ghost admin-btn-full">
+            Open Live Website ↗
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="admin-main-col">
+        <header class="admin-topbar">
+          <div class="admin-topbar-left">
+            <button
+              type="button"
+              id="btn-mobile-menu"
+              class="admin-mobile-toggle"
+              aria-label="Open menu"
+              aria-expanded="false"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+              </svg>
+            </button>
+
+            <div class="admin-breadcrumb">
+              <span class="admin-breadcrumb-root">NaCl Admin</span>
+              <span aria-hidden="true">/</span>
+              <strong id="admin-breadcrumb-current" class="admin-breadcrumb-current">Overview</strong>
+            </div>
+          </div>
+
+          <div class="admin-topbar-right">
+            <span id="admin-sync-note" class="admin-sync-note tabular-nums">Saved locally</span>
+            <button type="button" id="btn-topbar-save" class="admin-btn admin-btn-primary">
+              Save Changes
+            </button>
+            <a href="/" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-secondary">
+              Preview Site ↗
+            </a>
+          </div>
+        </header>
+
+        <main id="admin-content" class="admin-content" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <!-- Non-blocking Toast Banner -->
+    <div id="admin-toast" class="admin-toast" role="status" aria-live="polite"></div>
+
+    <!-- Hidden File Input for JSON Import -->
+    <input type="file" id="admin-import-file" accept=".json,application/json" hidden />
+  </body>
+</html>

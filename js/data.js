@@ -6,6 +6,7 @@
    ========================================================================== */
 
 window.NACL_DATA = {
+  heroDishesVersion: "2026-12-17-v4",
   restaurant: {
     name: "NaCl Restaurant",
     shortName: "NaCl",
@@ -71,194 +72,194 @@ window.NACL_DATA = {
     {
       id: "dish-01",
       number: "01",
-      name: "Smoked Dal NaCl",
-      titleTop: "SMOKED DAL",
-      titleHighlight: "NACL",
-      category: "Signature Mains",
+      name: "Paneer Pakoda",
+      titleTop: "PANEER",
+      titleHighlight: "PAKODA",
+      category: "To Start",
       diet: "veg",
-      price: 425,
-      shortDesc: "24-hour slow-simmered black urad lentils finished with burnt garlic ghee, Malwa chillies, and crisp shallots.",
-      notes: "House classic · Slow-cooked over charcoal embers",
-      ingredients: ["24h Black Urad", "Burnt Garlic Ghee", "Malwa Red Chilli", "Crisp Shallots", "Charcoal Dhungar"],
+      price: 285,
+      shortDesc: "Crisp golden herb-crusted Malwa paneer cubes fried until crunchy outside and tender inside, served with cool mint-chilli dip.",
+      notes: "Served hot · House spiced batter & cool dip",
+      ingredients: ["Malwa Paneer", "Crisp Herb Crust", "Roasted Cumin", "Chilli Dip", "Fresh Parsley"],
       spiceSprites: [
-        { type: "chilli", label: "Malwa Chilli" },
-        { type: "garlic", label: "Burnt Garlic" },
-        { type: "anise", label: "Star Anise" },
+        { type: "chilli", label: "Red Chilli" },
+        { type: "garlic", label: "Spiced Garlic" },
+        { type: "leaf", label: "Fresh Parsley" },
         { type: "lime", label: "Fresh Lime" },
         { type: "pepper", label: "Black Pepper" },
-        { type: "leaf", label: "Curry Leaf" }
+        { type: "anise", label: "Warm Spice" }
       ],
-      placeholderColor: "#7A1C24",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#A64B17",
+      imageThumb: "/assets/aistudio/Paneer_Pakoda_378caa7f.jpg",
+      image: "/assets/aistudio/Paneer_Pakoda_378caa7f.jpg"
     },
     {
       id: "dish-02",
       number: "02",
-      name: "Burhanpuri Galouti Sliders",
-      titleTop: "BURHANPURI",
-      titleHighlight: "GALOUTI SLIDERS",
-      category: "Small Plates",
-      diet: "non-veg",
-      price: 545,
-      shortDesc: "Melt-in-mouth smoked lamb patties on warm saffron brioche buns with pickled onions and mint-coriander relish.",
-      notes: "4 sliders · Hand-ground spices",
-      ingredients: ["Smoked Lamb", "Saffron Brioche", "32-Spice Masala", "Pickled Shallots", "Mint Relish"],
+      name: "Caesar Salad",
+      titleTop: "CAESAR",
+      titleHighlight: "SALAD",
+      category: "Fresh & Crisp",
+      diet: "veg",
+      price: 295,
+      shortDesc: "Chilled crunchy romaine tossed in velvety garlic-parmesan dressing with toasted sourdough croutons, shaved aged cheese, and cracked black pepper.",
+      notes: "Crisp leaves · House toasted sourdough croutons",
+      ingredients: ["Crisp Romaine", "Sourdough Croutons", "Shaved Parmesan", "Creamy Dressing", "Black Pepper"],
       spiceSprites: [
-        { type: "anise", label: "Star Anise" },
-        { type: "saffron", label: "Saffron" },
-        { type: "chilli", label: "Red Chilli" },
-        { type: "garlic", label: "Garlic" },
-        { type: "cardamom", label: "Cardamom" },
-        { type: "lime", label: "Lime Wedge" }
+        { type: "garlic", label: "Roasted Garlic" },
+        { type: "pepper", label: "Black Pepper" },
+        { type: "leaf", label: "Crisp Romaine" },
+        { type: "lime", label: "Lemon Zest" },
+        { type: "cardamom", label: "Herb Seasoning" },
+        { type: "chilli", label: "Pepper Flake" }
       ],
-      placeholderColor: "#8C2D19",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#3D5A2C",
+      imageThumb: "/assets/aistudio/Caesar_Salad_84ae5141.jpg",
+      image: "/assets/aistudio/Caesar_Salad_84ae5141.jpg"
     },
     {
       id: "dish-03",
       number: "03",
-      name: "Charred Paneer Tikka",
-      titleTop: "CHARRED PANEER",
-      titleHighlight: "TIKKA",
-      category: "From the Grill",
-      diet: "veg",
-      price: 465,
-      shortDesc: "Fresh Malwa cottage cheese marinated in roasted cumin, hung curd, and Kashmiri chilli, blistered over live coals.",
-      notes: "Served with smoked tomato-cashew dip",
-      ingredients: ["Malwa Paneer", "Roasted Cumin", "Hung Curd", "Kashmiri Chilli", "Cashew Dip"],
+      name: "Tandoori Pomfret",
+      titleTop: "TANDOORI",
+      titleHighlight: "POMFRET",
+      category: "From the Charcoal",
+      diet: "non-veg",
+      price: 695,
+      shortDesc: "Whole silver pomfret scored and marinated in smoked Kashmiri chilli, ajwain, and ginger-garlic, blistered over glowing coals with onion rings and mint chutney.",
+      notes: "Whole tandoor-roasted fish · Charred lemon & mint chutney",
+      ingredients: ["Whole Pomfret", "Kashmiri Chilli", "Roasted Ajwain", "Charred Lemon", "Mint Chutney"],
       spiceSprites: [
         { type: "chilli", label: "Kashmiri Chilli" },
-        { type: "lime", label: "Charred Lime" },
-        { type: "garlic", label: "Roasted Garlic" },
-        { type: "leaf", label: "Mint Leaf" },
-        { type: "cardamom", label: "Cardamom" },
-        { type: "pepper", label: "Peppercorn" }
+        { type: "lime", label: "Charred Lemon" },
+        { type: "garlic", label: "Ginger Garlic" },
+        { type: "leaf", label: "Mint Chutney" },
+        { type: "pepper", label: "Black Pepper" },
+        { type: "anise", label: "Whole Masala" }
       ],
-      placeholderColor: "#A64B17",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#7A1C24",
+      imageThumb: "/assets/aistudio/Tandoori_Pomfret_38e188e3.jpg",
+      image: "/assets/aistudio/Tandoori_Pomfret_38e188e3.jpg"
     },
     {
       id: "dish-04",
       number: "04",
-      name: "Pepper Butter Prawns",
-      titleTop: "PEPPER BUTTER",
-      titleHighlight: "PRAWNS",
-      category: "Coastal & Grill",
-      diet: "non-veg",
-      price: 795,
-      shortDesc: "Wild tiger prawns tossed at high heat with cracked Tellicherry black pepper, curry leaf butter, and garlic crisps.",
-      notes: "6 jumbo prawns · High-flame wok finish",
-      ingredients: ["Tiger Prawns", "Tellicherry Pepper", "Curry Leaf Butter", "Roasted Garlic", "Charred Lemon"],
+      name: "Lemon Coriander Soup",
+      titleTop: "LEMON CORIANDER",
+      titleHighlight: "SOUP",
+      category: "Warming Broths",
+      diet: "veg",
+      price: 195,
+      shortDesc: "Bright, fragrant coriander and zesty lemon broth infused with crushed ginger, white pepper, and fresh garden herbs finished with herb oil.",
+      notes: "Light & uplifting · Simmered fresh to order",
+      ingredients: ["Fresh Coriander", "Zesty Lemon", "Crushed Ginger", "Herb Infused Oil", "White Pepper"],
       spiceSprites: [
-        { type: "pepper", label: "Tellicherry Pepper" },
-        { type: "chilli", label: "Dried Chilli" },
-        { type: "garlic", label: "Garlic Crisp" },
-        { type: "lime", label: "Fresh Lime" },
-        { type: "leaf", label: "Curry Leaf" },
-        { type: "anise", label: "Star Anise" }
+        { type: "lime", label: "Zesty Lemon" },
+        { type: "leaf", label: "Fresh Coriander" },
+        { type: "garlic", label: "Garlic & Ginger" },
+        { type: "pepper", label: "White Pepper" },
+        { type: "cardamom", label: "Garden Herbs" },
+        { type: "chilli", label: "Green Chilli" }
       ],
-      placeholderColor: "#6B2418",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#3B5E28",
+      imageThumb: "/assets/aistudio/Lemon_Coriander_Soup_1c3d2534.jpg",
+      image: "/assets/aistudio/Lemon_Coriander_Soup_1c3d2534.jpg"
     },
     {
       id: "dish-05",
       number: "05",
-      name: "Truffle Malai Broccoli",
-      titleTop: "TRUFFLE MALAI",
-      titleHighlight: "BROCCOLI",
-      category: "Small Plates",
+      name: "Noorani Paneer Tikka",
+      titleTop: "NOORANI PANEER",
+      titleHighlight: "TIKKA",
+      category: "From the Tandoor",
       diet: "veg",
-      price: 395,
-      shortDesc: "Tandoor-roasted broccoli florets glazed in cream cheese, toasted almond slivers, white pepper, and truffle oil.",
-      notes: "Lightly charred · Crisp & creamy",
-      ingredients: ["Charred Broccoli", "Cream Cheese", "Toasted Almonds", "White Pepper", "Truffle Oil"],
+      price: 365,
+      shortDesc: "Royal marinated cottage cheese skewered with sweet red onions and bell peppers, char-kissed in the clay oven and served with vibrant green chutney.",
+      notes: "Live charcoal skewers · Onion laccha & mint chutney",
+      ingredients: ["Soft Paneer", "Bell Peppers", "Kashmiri Masala", "Laccha Onions", "Green Chutney"],
       spiceSprites: [
-        { type: "garlic", label: "Garlic" },
-        { type: "pepper", label: "White Pepper" },
+        { type: "chilli", label: "Kashmiri Chilli" },
+        { type: "lime", label: "Lemon Wedge" },
+        { type: "garlic", label: "Roasted Garlic" },
+        { type: "leaf", label: "Mint Chutney" },
         { type: "cardamom", label: "Cardamom" },
-        { type: "lime", label: "Zesty Lime" },
-        { type: "leaf", label: "Herb Leaf" },
-        { type: "chilli", label: "Chilli Flake" }
+        { type: "pepper", label: "Black Pepper" }
       ],
-      placeholderColor: "#3D4F2F",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#9B3418",
+      imageThumb: "/assets/aistudio/Noorani_Paneer_Tikka_08f5049a.jpg",
+      image: "/assets/aistudio/Noorani_Paneer_Tikka_08f5049a.jpg"
     },
     {
       id: "dish-06",
       number: "06",
-      name: "Tapti River Fish Fry",
-      titleTop: "TAPTI RIVER",
-      titleHighlight: "FISH FRY",
-      category: "Regional Special",
-      diet: "non-veg",
-      price: 645,
-      shortDesc: "Crisp semolina-crusted freshwater fillet marinated in turmeric, ajwain, ginger, and tangy kokum zest.",
-      notes: "Inspired by the Tapti riverfront kitchens",
-      ingredients: ["River Fillet", "Kokum Zest", "Roasted Ajwain", "Turmeric Ginger", "Semolina Crust"],
+      name: "Hara Bhara Kebab",
+      titleTop: "HARA BHARA",
+      titleHighlight: "KEBAB",
+      category: "To Start",
+      diet: "veg",
+      price: 295,
+      shortDesc: "Pan-seared emerald medallions of baby spinach, sweet green peas, and roasted chana masala crowned with crisp golden cashew halves.",
+      notes: "Pan-seared crisp · Stuffed dry-fruit centre",
+      ingredients: ["Baby Spinach", "Green Peas", "Roasted Cashew", "Cardamom Spice", "Mint Relish"],
       spiceSprites: [
-        { type: "lime", label: "Lime & Kokum" },
-        { type: "chilli", label: "Red Chilli" },
-        { type: "garlic", label: "Garlic" },
-        { type: "leaf", label: "Curry Leaf" },
-        { type: "pepper", label: "Black Pepper" },
-        { type: "anise", label: "Star Anise" }
+        { type: "leaf", label: "Baby Spinach" },
+        { type: "cardamom", label: "Green Cardamom" },
+        { type: "garlic", label: "Garlic Ginger" },
+        { type: "lime", label: "Tangy Lime" },
+        { type: "pepper", label: "Cracked Pepper" },
+        { type: "anise", label: "Garam Masala" }
       ],
-      placeholderColor: "#8E3B1E",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#3D4F2F",
+      imageThumb: "/assets/aistudio/Hara_Bhara_Kebab_6ac2cb65.jpg",
+      image: "/assets/aistudio/Hara_Bhara_Kebab_6ac2cb65.jpg"
     },
     {
       id: "dish-07",
       number: "07",
-      name: "Garlic Naan & Burrata",
-      titleTop: "GARLIC NAAN",
-      titleHighlight: "& BURRATA",
-      category: "Breads & Share",
-      diet: "veg",
-      price: 495,
-      shortDesc: "Wood-fired sourdough flatbread layered with creamy burrata, confit cherry tomatoes, and crushed roasted garlic.",
-      notes: "Built for sharing at the centre of the table",
-      ingredients: ["Sourdough Naan", "Creamy Burrata", "Confit Tomatoes", "Roasted Garlic", "Sweet Basil Oil"],
+      name: "Cream of Chicken Soup",
+      titleTop: "CREAM OF",
+      titleHighlight: "CHICKEN SOUP",
+      category: "Warming Broths",
+      diet: "non-veg",
+      price: 245,
+      shortDesc: "Velvety slow-simmered chicken velouté studded with tender poached chicken morsels, crushed Tellicherry black pepper, and fresh parsley.",
+      notes: "Rich & comforting · Cracked black pepper & warm bread",
+      ingredients: ["Poached Chicken", "Velvety Cream", "Tellicherry Pepper", "Fresh Parsley", "Slow Stock"],
       spiceSprites: [
+        { type: "pepper", label: "Tellicherry Pepper" },
         { type: "garlic", label: "Roasted Garlic" },
-        { type: "leaf", label: "Sweet Basil" },
-        { type: "chilli", label: "Chilli Oil" },
-        { type: "pepper", label: "Cracked Pepper" },
-        { type: "lime", label: "Citrus Zest" },
-        { type: "anise", label: "Warm Spice" }
+        { type: "leaf", label: "Fresh Parsley" },
+        { type: "cardamom", label: "Bay & Mace" },
+        { type: "anise", label: "Warm Stock" },
+        { type: "lime", label: "Herb Butter" }
       ],
-      placeholderColor: "#9A5B25",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#6E5438",
+      imageThumb: "/assets/aistudio/Cream_of_Chicken_Soup_fca20844.png",
+      image: "/assets/aistudio/Cream_of_Chicken_Soup_fca20844.png"
     },
     {
       id: "dish-08",
       number: "08",
-      name: "Saffron Mawa Tres Leches",
-      titleTop: "SAFFRON MAWA",
-      titleHighlight: "TRES LECHES",
-      category: "Something Sweet",
-      diet: "veg",
-      price: 365,
-      shortDesc: "Warm cardamom milk sponge soaked in three creams with Burhanpur mawa crumble, saffron strands, and pistachios.",
-      notes: "Prepared fresh every evening",
-      ingredients: ["Burhanpur Mawa", "Kashmiri Saffron", "Green Cardamom", "Three-Milk Cream", "Pistachio Dust"],
+      name: "Dragon Chicken",
+      titleTop: "DRAGON",
+      titleHighlight: "CHICKEN",
+      category: "From the Wok",
+      diet: "non-veg",
+      price: 385,
+      shortDesc: "Crisp wok-fried chicken strips glazed in fiery garlic-chilli reduction with whole dried red chillies, roasted cashews, bell peppers, and spring onions.",
+      notes: "High-flame wok classic · Cashews & dried red chilli",
+      ingredients: ["Crisp Chicken", "Dried Red Chilli", "Roasted Cashews", "Bell Peppers", "Burnt Garlic Sauce"],
       spiceSprites: [
-        { type: "saffron", label: "Saffron" },
-        { type: "cardamom", label: "Cardamom" },
-        { type: "anise", label: "Star Anise" },
-        { type: "leaf", label: "Mint Sprig" },
-        { type: "lime", label: "Citrus Zest" },
-        { type: "pepper", label: "Sweet Spice" }
+        { type: "chilli", label: "Dried Red Chilli" },
+        { type: "garlic", label: "Burnt Garlic" },
+        { type: "anise", label: "Five Spice" },
+        { type: "pepper", label: "Crushed Pepper" },
+        { type: "leaf", label: "Spring Onion" },
+        { type: "lime", label: "Tangy Glaze" }
       ],
-      placeholderColor: "#B37A1E",
-      imageThumb: "",
-      image: ""
+      placeholderColor: "#8C2214",
+      imageThumb: "/assets/aistudio/Dragon_Chicken_af20b7bb.png",
+      image: "/assets/aistudio/Dragon_Chicken_af20b7bb.png"
     }
   ],
 
@@ -276,63 +277,73 @@ window.NACL_DATA = {
     ],
     items: [
       {
+        id: "dish-01",
+        tab: "to-start",
+        name: "Paneer Pakoda",
+        diet: "veg",
+        price: 285,
+        shortDesc: "Crisp golden herb-crusted Malwa paneer cubes fried until crunchy outside and tender inside, served with cool mint-chilli dip.",
+        placeholderColor: "#A64B17",
+        image: "/assets/aistudio/Paneer_Pakoda_378caa7f.jpg"
+      },
+      {
         id: "dish-02",
         tab: "to-start",
-        name: "Burhanpuri Galouti Sliders",
-        diet: "non-veg",
-        price: 545,
-        shortDesc: "Melt-in-mouth smoked lamb patties on warm saffron brioche with pickled onions and mint relish.",
-        placeholderColor: "#8C2D19",
-        image: ""
+        name: "Caesar Salad",
+        diet: "veg",
+        price: 295,
+        shortDesc: "Chilled crunchy romaine tossed in velvety garlic-parmesan dressing with toasted sourdough croutons and shaved parmesan.",
+        placeholderColor: "#3D5A2C",
+        image: "/assets/aistudio/Caesar_Salad_84ae5141.jpg"
       },
       {
-        id: "dish-05",
+        id: "dish-04",
         tab: "to-start",
-        name: "Truffle Malai Broccoli",
+        name: "Lemon Coriander Soup",
         diet: "veg",
-        price: 395,
-        shortDesc: "Tandoor-roasted broccoli florets glazed in cream cheese, toasted almond slivers, and white pepper.",
-        placeholderColor: "#3D4F2F",
-        image: ""
-      },
-      {
-        id: "po-lotus",
-        tab: "to-start",
-        name: "Crispy Lotus Stem Chaat",
-        diet: "veg",
-        price: 365,
-        shortDesc: "Crackling lotus root tossed with tamarind glaze, crushed pomegranate, roasted cumin, and sev.",
-        placeholderColor: "#9A3420",
-        image: ""
+        price: 195,
+        shortDesc: "Bright, fragrant coriander and zesty lemon broth infused with crushed ginger, white pepper, and fresh herb oil.",
+        placeholderColor: "#3B5E28",
+        image: "/assets/aistudio/Lemon_Coriander_Soup_1c3d2534.jpg"
       },
       {
         id: "dish-06",
         tab: "to-start",
-        name: "Tapti River Fish Fry",
-        diet: "non-veg",
-        price: 645,
-        shortDesc: "Semolina-crusted freshwater fillet marinated in turmeric, ajwain, ginger, and kokum zest.",
-        placeholderColor: "#8E3B1E",
-        image: ""
+        name: "Hara Bhara Kebab",
+        diet: "veg",
+        price: 295,
+        shortDesc: "Pan-seared emerald medallions of baby spinach, sweet green peas, and roasted chana masala crowned with golden cashews.",
+        placeholderColor: "#3D4F2F",
+        image: "/assets/aistudio/Hara_Bhara_Kebab_6ac2cb65.jpg"
       },
       {
-        id: "dish-04",
+        id: "dish-07",
+        tab: "to-start",
+        name: "Cream of Chicken Soup",
+        diet: "non-veg",
+        price: 245,
+        shortDesc: "Velvety slow-simmered chicken velouté studded with tender poached chicken morsels, crushed black pepper, and parsley.",
+        placeholderColor: "#6E5438",
+        image: "/assets/aistudio/Cream_of_Chicken_Soup_fca20844.png"
+      },
+      {
+        id: "dish-08",
+        tab: "from-the-wok",
+        name: "Dragon Chicken",
+        diet: "non-veg",
+        price: 385,
+        shortDesc: "Crisp wok-fried chicken strips glazed in fiery garlic-chilli reduction with dried red chillies, cashews, and bell peppers.",
+        placeholderColor: "#8C2214",
+        image: "/assets/aistudio/Dragon_Chicken_af20b7bb.png"
+      },
+      {
+        id: "po-prawns",
         tab: "from-the-wok",
         name: "Pepper Butter Prawns",
         diet: "non-veg",
         price: 795,
         shortDesc: "Wild tiger prawns tossed at full flame with Tellicherry black pepper, curry leaf butter, and garlic crisps.",
         placeholderColor: "#6B2418",
-        image: ""
-      },
-      {
-        id: "dish-01",
-        tab: "from-the-wok",
-        name: "Smoked Dal NaCl",
-        diet: "veg",
-        price: 425,
-        shortDesc: "24-hour slow-simmered black urad lentils finished with burnt garlic ghee and crisp shallots.",
-        placeholderColor: "#7A1C24",
         image: ""
       },
       {
@@ -348,12 +359,22 @@ window.NACL_DATA = {
       {
         id: "dish-03",
         tab: "from-the-roast",
-        name: "Charred Paneer Tikka",
+        name: "Tandoori Pomfret",
+        diet: "non-veg",
+        price: 695,
+        shortDesc: "Whole silver pomfret scored and marinated in smoked Kashmiri chilli and ajwain, blistered over coals with mint chutney.",
+        placeholderColor: "#7A1C24",
+        image: "/assets/aistudio/Tandoori_Pomfret_38e188e3.jpg"
+      },
+      {
+        id: "dish-05",
+        tab: "from-the-roast",
+        name: "Noorani Paneer Tikka",
         diet: "veg",
-        price: 465,
-        shortDesc: "Malwa cottage cheese marinated in roasted cumin and hung curd, blistered over charcoal embers.",
-        placeholderColor: "#A64B17",
-        image: ""
+        price: 365,
+        shortDesc: "Royal marinated cottage cheese skewered with sweet red onions and bell peppers, char-kissed in the clay oven.",
+        placeholderColor: "#9B3418",
+        image: "/assets/aistudio/Noorani_Paneer_Tikka_08f5049a.jpg"
       },
       {
         id: "po-chicken",
@@ -363,16 +384,6 @@ window.NACL_DATA = {
         price: 625,
         shortDesc: "24-hour spice-brined bird roasted slow over fruitwood coals with charred lime and garlic butter.",
         placeholderColor: "#7D2C16",
-        image: ""
-      },
-      {
-        id: "dish-07",
-        tab: "from-the-roast",
-        name: "Garlic Naan & Burrata",
-        diet: "veg",
-        price: 495,
-        shortDesc: "Wood-fired sourdough flatbread topped with creamy burrata, confit tomatoes, and sweet basil oil.",
-        placeholderColor: "#9A5B25",
         image: ""
       },
       {
@@ -406,7 +417,7 @@ window.NACL_DATA = {
         image: ""
       },
       {
-        id: "dish-08",
+        id: "po-tres-leches",
         tab: "something-sweet",
         name: "Saffron Mawa Tres Leches",
         diet: "veg",
@@ -452,8 +463,8 @@ window.NACL_DATA = {
     ctaHref: "#menu-book",
     captionIndex: "01",
     captionLabel: "FULL FLAME · LIVE FROM THE LINE",
-    videoSrc: "",
-    videoMobileSrc: "",
+    videoSrc: "https://youtu.be/ot0SL6azcCA?si=meToIgy7iiygIG3O",
+    videoMobileSrc: "https://youtu.be/ot0SL6azcCA?si=meToIgy7iiygIG3O",
     posterImage: "",
     combos: [
       {
@@ -1244,3 +1255,84 @@ window.NACL_DATA = {
     }
   ]
 };
+
+/* ==========================================================================
+   Live Admin Dashboard Override Loader (Browser-Safe)
+   Merges saved edits from localStorage ("nacl_cms_overrides") over defaults
+   before js/main.js initializes the public website.
+   ========================================================================== */
+(function applyNaClAdminOverrides() {
+  if (typeof window === "undefined" || !window.NACL_DATA) return;
+  try {
+    window.NACL_DEFAULT_DATA = JSON.parse(JSON.stringify(window.NACL_DATA));
+    if (typeof localStorage === "undefined") return;
+    var raw = localStorage.getItem("nacl_cms_overrides");
+    if (!raw) return;
+    var overrides = JSON.parse(raw);
+    if (!overrides || typeof overrides !== "object") return;
+
+    function mergeDeep(target, source) {
+      if (!source || typeof source !== "object" || Array.isArray(source)) return source;
+      var out = Object.assign({}, target);
+      Object.keys(source).forEach(function (key) {
+        var val = source[key];
+        if (Array.isArray(val)) {
+          out[key] = val.slice();
+        } else if (val && typeof val === "object" && out[key] && typeof out[key] === "object" && !Array.isArray(out[key])) {
+          out[key] = mergeDeep(out[key], val);
+        } else if (val !== undefined) {
+          out[key] = val;
+        }
+      });
+      return out;
+    }
+
+    // Automatically refresh legacy placeholder dishes & pre-order dishes if overrides predate the updated photos
+    var targetVer = window.NACL_DATA.heroDishesVersion;
+    if (targetVer && overrides.heroDishesVersion !== targetVer) {
+      var savedDishes = Array.isArray(overrides.dishes) ? overrides.dishes : null;
+      var looksLegacyDishes =
+        !savedDishes ||
+        !savedDishes.length ||
+        savedDishes.some(function (d) {
+          return !d || !d.image || d.name === "Smoked Dal NaCl" || d.name === "Burhanpuri Galouti Sliders";
+        });
+      if (looksLegacyDishes) {
+        overrides.dishes = JSON.parse(JSON.stringify(window.NACL_DEFAULT_DATA.dishes));
+      }
+
+      var savedPreOrder = overrides.preOrder && Array.isArray(overrides.preOrder.items) ? overrides.preOrder.items : null;
+      var looksLegacyPreOrder =
+        !savedPreOrder ||
+        !savedPreOrder.length ||
+        savedPreOrder.some(function (item) {
+          return item && (item.name === "Burhanpuri Galouti Sliders" || item.name === "Truffle Malai Broccoli");
+        });
+      if (looksLegacyPreOrder) {
+        if (!overrides.preOrder || typeof overrides.preOrder !== "object") {
+          overrides.preOrder = {};
+        }
+        overrides.preOrder.items = JSON.parse(JSON.stringify(window.NACL_DEFAULT_DATA.preOrder.items));
+      }
+
+      if (!overrides.kitchen || typeof overrides.kitchen !== "object") {
+        overrides.kitchen = {};
+      }
+      if (!overrides.kitchen.videoSrc) {
+        overrides.kitchen.videoSrc = window.NACL_DEFAULT_DATA.kitchen.videoSrc;
+        overrides.kitchen.videoMobileSrc = window.NACL_DEFAULT_DATA.kitchen.videoMobileSrc;
+      }
+
+      overrides.heroDishesVersion = targetVer;
+      try {
+        localStorage.setItem("nacl_cms_overrides", JSON.stringify(overrides));
+      } catch (_) {
+        // Ignore storage write errors
+      }
+    }
+
+    window.NACL_DATA = mergeDeep(window.NACL_DATA, overrides);
+  } catch (err) {
+    console.warn("Could not apply saved admin overrides:", err);
+  }
+})();
