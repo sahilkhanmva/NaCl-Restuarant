@@ -6,7 +6,7 @@
    ========================================================================== */
 
 window.NACL_DATA = {
-  heroDishesVersion: "2026-12-17-v4",
+  heroDishesVersion: "2026-12-17-v5",
   restaurant: {
     name: "NaCl Restaurant",
     shortName: "NaCl",
@@ -837,7 +837,7 @@ window.NACL_DATA = {
       "Every plate at NaCl Burhanpur is cooked fresh to order over charcoal, clay oven, and high-flame wok — balanced spices, honest ingredients, zero shortcuts.",
     welcomeImageLabel: "Inside The Kitchen · Burhanpur",
     welcomeImageColor: "#5C2212",
-    welcomeImage: "",
+    welcomeImage: "/assets/aistudio/Noorani_Paneer_Tikka_08f5049a.jpg",
     legendText: "Veg  ·  Non-veg  ·  ₹, taxes as applicable",
     chapters: [
       {
@@ -850,7 +850,7 @@ window.NACL_DATA = {
         leftCaption: "Charcoal-blistered paneer tikkas & crisp lotus stem tossed fresh to order.",
         imageLabel: "Tandoori & Crispy Starters",
         imageColor: "#8C2D19",
-        image: "",
+        image: "/assets/aistudio/Hara_Bhara_Kebab_6ac2cb65.jpg",
         items: [
           {
             name: "Malai Paneer Tikka",
@@ -894,7 +894,7 @@ window.NACL_DATA = {
         leftCaption: "Seasoned cast-iron wok flavours with burnt garlic, spring onion, and chilli oil.",
         imageLabel: "High-Flame Wok Station",
         imageColor: "#6B2418",
-        image: "",
+        image: "/assets/aistudio/Dragon_Chicken_af20b7bb.png",
         items: [
           {
             name: "Honey Chilli Lotus Stem",
@@ -938,7 +938,7 @@ window.NACL_DATA = {
         leftCaption: "24-hour slow-simmered lentils and rich velvety makhani gravies finished with butter.",
         imageLabel: "Copper-Pot Gravies & Naan",
         imageColor: "#7A1C24",
-        image: "",
+        image: "/assets/aistudio/Tandoori_Pomfret_38e188e3.jpg",
         items: [
           {
             name: "Paneer Makhani",
@@ -982,7 +982,7 @@ window.NACL_DATA = {
         leftCaption: "Fragrant saffron-infused basmati steamed on slow dum with caramelized shallots.",
         imageLabel: "Saffron Dum Biryani",
         imageColor: "#945F16",
-        image: "",
+        image: "/assets/aistudio/Paneer_Pakoda_378caa7f.jpg",
         items: [
           {
             name: "Hyderabadi Murgh Dum Biryani",
@@ -1026,7 +1026,7 @@ window.NACL_DATA = {
         leftCaption: "Warm cardamom milk cakes and saffron-kissed pours to close the table.",
         imageLabel: "Desserts & Coolers",
         imageColor: "#4D193B",
-        image: "",
+        image: "/assets/aistudio/Caesar_Salad_84ae5141.jpg",
         items: [
           {
             name: "Saffron Mawa Tres Leches",
@@ -1321,6 +1321,20 @@ window.NACL_DATA = {
       if (!overrides.kitchen.videoSrc) {
         overrides.kitchen.videoSrc = window.NACL_DEFAULT_DATA.kitchen.videoSrc;
         overrides.kitchen.videoMobileSrc = window.NACL_DEFAULT_DATA.kitchen.videoMobileSrc;
+      }
+
+      if (overrides.menuBook && typeof overrides.menuBook === "object" && window.NACL_DEFAULT_DATA.menuBook) {
+        var defMb = window.NACL_DEFAULT_DATA.menuBook;
+        if (!overrides.menuBook.welcomeImage && defMb.welcomeImage) {
+          overrides.menuBook.welcomeImage = defMb.welcomeImage;
+        }
+        if (Array.isArray(overrides.menuBook.chapters) && Array.isArray(defMb.chapters)) {
+          overrides.menuBook.chapters.forEach(function (ch, idx) {
+            if (ch && !ch.image && defMb.chapters[idx] && defMb.chapters[idx].image) {
+              ch.image = defMb.chapters[idx].image;
+            }
+          });
+        }
       }
 
       overrides.heroDishesVersion = targetVer;

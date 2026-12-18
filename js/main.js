@@ -13,6 +13,36 @@
     return;
   }
 
+  function esc(val) {
+    return String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function safeUrl(raw, allowContactSchemes) {
+    const val = String(raw == null ? "" : raw).trim();
+    if (!val) return "";
+    if (/^(#|\/(?!\/)|\.\/|\.\.\/)/.test(val)) return val;
+    if (/^(https?:)?\/\//i.test(val)) return val.startsWith("//") ? `https:${val}` : val;
+    if (allowContactSchemes && /^(mailto:|tel:)/i.test(val)) return val;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(val)) return val;
+    return "";
+  }
+
+  function wireMediaFallbacks(root) {
+    if (!root) return;
+    root.querySelectorAll("img").forEach((img) => {
+      if (img.dataset.fallbackWired) return;
+      img.dataset.fallbackWired = "1";
+      img.addEventListener("error", () => {
+        img.remove();
+      });
+    });
+  }
+
   /* ------------------------------------------------------------------------
      1. Hydrate Sticky Navigation & Mobile Drawer from js/data.js
      ------------------------------------------------------------------------ */
@@ -26,32 +56,39 @@
     const mobileLinksList = document.getElementById("mobile-drawer-links");
     const mobileMeta = document.getElementById("mobile-drawer-meta");
 
-    if (brandLogo && data.restaurant.logo) {
-      brandLogo.src = data.restaurant.logo;
-      brandLogo.alt = `${data.restaurant.name || "NaCl Restaurant"} logo`;
+    const rest = data.restaurant || {};
+    const nav = data.navigation || {};
+    const navLinks = Array.isArray(nav.links) ? nav.links : [];
+    const navCtaCfg = nav.cta || { label: "Book a Table", href: "#booking" };
+
+    if (brandLogo && rest.logo) {
+      const logoUrl = safeUrl(rest.logo, false);
+      if (logoUrl) brandLogo.src = logoUrl;
+      brandLogo.alt = `${rest.name || "NaCl Restaurant"} logo`;
     }
 
     if (brandWordmark) {
-      brandWordmark.textContent = data.restaurant.shortName;
+      brandWordmark.textContent = rest.shortName || "NaCl";
     }
 
     if (navCta) {
-      navCta.setAttribute("href", data.navigation.cta.href);
+      navCta.setAttribute("href", safeUrl(navCtaCfg.href, false) || "#booking");
       const labelEl = navCta.querySelector("[data-cta-label]");
       if (labelEl) {
-        labelEl.textContent = data.navigation.cta.label;
+        labelEl.textContent = navCtaCfg.label || "Book a Table";
       }
     }
 
     if (navList) {
       navList.innerHTML = "";
-      data.navigation.links.forEach((link, idx) => {
+      navLinks.forEach((link, idx) => {
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.className = "nav-link" + (idx === 0 ? " is-active" : "");
-        a.href = link.href;
-        a.textContent = link.label;
-        a.dataset.navTarget = link.href.replace("#", "");
+        const href = safeUrl(link.href, false) || "#hero";
+        a.href = href;
+        a.textContent = link.label || "";
+        a.dataset.navTarget = href.replace(/^#/, "");
         li.appendChild(a);
         navList.appendChild(li);
       });
@@ -60,15 +97,25 @@
     if (mobileLinksList) {
       mobileLinksList.innerHTML = "";
       const allMobileLinks = [
-        ...data.navigation.links,
-        { label: data.navigation.cta.label, href: data.navigation.cta.href }
+        ...navLinks,
+        { label: navCtaCfg.label || "Book a Table", href: navCtaCfg.href || "#booking" }
       ];
       allMobileLinks.forEach((link, idx) => {
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.className = "mobile-drawer-link" + (idx === 0 ? " is-active" : "");
-        a.href = link.href;
-        a.innerHTML = `<span>${link.label}</span><span aria-hidden="true">→</span>`;
+        const href = safeUrl(link.href, false) || "#hero";
+        a.href = href;
+        a.dataset.navTarget = href.replace(/^#/, "");
+
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = link.label || "";
+        const arrowSpan = document.createElement("span");
+        arrowSpan.setAttribute("aria-hidden", "true");
+        arrowSpan.textContent = "→";
+        a.appendChild(labelSpan);
+        a.appendChild(arrowSpan);
+
         a.addEventListener("click", () => closeDrawer());
         li.appendChild(a);
         mobileLinksList.appendChild(li);
@@ -76,10 +123,13 @@
     }
 
     if (mobileMeta) {
+      const phoneStr = String(rest.phone || "");
+      const cleanTel = phoneStr.replace(/[^\d+]/g, "");
+      const ohSummary = (data.openingHours && data.openingHours.summary) || "";
       mobileMeta.innerHTML = `
-        <div><strong>${data.openingHours.summary}</strong></div>
-        <div>${data.restaurant.address}</div>
-        <div><a href="tel:${data.restaurant.phone.replace(/\s+/g, "")}">${data.restaurant.phone}</a></div>
+        <div><strong>${esc(ohSummary)}</strong></div>
+        <div>${esc(rest.address || "")}</div>
+        ${phoneStr ? `<div><a href="tel:${esc(cleanTel)}">${esc(phoneStr)}</a></div>` : ""}
       `;
     }
 
@@ -124,24 +174,35 @@
   }
 
   /* ------------------------------------------------------------------------
-     2. Active Section Scroll-Spy for Sticky Nav
+     2. Active Section Scroll-Spy for Sticky Nav & Mobile Drawer
      ------------------------------------------------------------------------ */
   function initScrollSpy() {
-    const navLinks = Array.from(document.querySelectorAll(".nav-link[data-nav-target]"));
-    const targets = navLinks
-      .map((el) => document.getElementById(el.dataset.navTarget))
+    const desktopLinks = Array.from(document.querySelectorAll(".nav-link[data-nav-target]"));
+    const mobileLinks = Array.from(document.querySelectorAll(".mobile-drawer-link[data-nav-target]"));
+    const allTargets = new Set([
+      ...desktopLinks.map((el) => el.dataset.navTarget),
+      ...mobileLinks.map((el) => el.dataset.navTarget)
+    ]);
+    const targets = Array.from(allTargets)
+      .map((id) => document.getElementById(id))
       .filter(Boolean);
 
     if (!targets.length || typeof IntersectionObserver === "undefined") return;
+
+    function setActiveId(id) {
+      desktopLinks.forEach((link) => {
+        link.classList.toggle("is-active", link.dataset.navTarget === id);
+      });
+      mobileLinks.forEach((link) => {
+        link.classList.toggle("is-active", link.dataset.navTarget === id);
+      });
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
-          const id = entry.target.id;
-          navLinks.forEach((link) => {
-            link.classList.toggle("is-active", link.dataset.navTarget === id);
-          });
+          setActiveId(entry.target.id);
         });
       },
       { rootMargin: "-35% 0px -55% 0px", threshold: 0.01 }
@@ -155,52 +216,60 @@
      ------------------------------------------------------------------------ */
   function initTicker() {
     const track = document.getElementById("marquee-track");
-    if (!track || !Array.isArray(data.marqueeItems)) return;
+    if (!track || !Array.isArray(data.marqueeItems) || !data.marqueeItems.length) return;
 
     const repeated = [...data.marqueeItems, ...data.marqueeItems];
     track.innerHTML = repeated
       .map(
         (text) =>
-          `<span class="ticker-item">${text}<span class="ticker-star" aria-hidden="true">✦</span></span>`
+          `<span class="ticker-item">${esc(text)}<span class="ticker-star" aria-hidden="true">✦</span></span>`
       )
       .join("");
   }
 
   function getSectionDataPreview(sectionId) {
+    const dishes = Array.isArray(data.dishes) ? data.dishes : [];
+    const cocktails = Array.isArray(data.cocktails) ? data.cocktails : [];
+    const offers = Array.isArray(data.offers) ? data.offers : [];
+    const rest = data.restaurant || {};
+    const cur = rest.currency || "₹";
+
     switch (sectionId) {
       case "hero":
         return [
-          `Tagline: ${data.restaurant.tagline}`,
-          `${data.dishes.length} Signature Dishes Loaded`,
-          data.openingHours.summary
+          `Tagline: ${rest.tagline || ""}`,
+          `${dishes.length} Signature Dishes Loaded`,
+          (data.openingHours && data.openingHours.summary) || ""
         ];
       case "set-table":
         return [
-          `${data.dishes.length} Pre-Order Plates (${data.restaurant.currency}${data.dishes[0].price}–${data.restaurant.currency}${Math.max(...data.dishes.map((d) => d.price))})`,
+          dishes.length
+            ? `${dishes.length} Pre-Order Plates (${cur}${dishes[0].price}–${cur}${Math.max(...dishes.map((d) => Number(d.price) || 0))})`
+            : "Pre-Order Plates",
           "Live Quantity & ₹ Total"
         ];
       case "kitchen":
-        return ["Kitchen Video Slot (assets/video)", "4 Curated Combo Cards"];
+        return ["Kitchen Video Slot", `${((data.kitchen && data.kitchen.combos) || []).length} Curated Combo Cards`];
       case "dining-strips":
-        return ["Expandable Dining Photo Strips", "Placeholder Boxes Ready for Photo Swap"];
+        return ["Expandable Dining Photo Strips", "Curated Venue Atmosphere"];
       case "cocktails":
         return [
-          `${data.cocktails.length} Craft Drinks & Coolers Loaded`,
-          `From ${data.restaurant.currency}${Math.min(...data.cocktails.map((c) => c.price))}`
+          `${cocktails.length} Craft Drinks & Coolers Loaded`,
+          cocktails.length ? `From ${cur}${Math.min(...cocktails.map((c) => Number(c.price) || 0))}` : "Bar Menu"
         ];
       case "offers":
         return [
-          `${data.offers.length} Active Offers Loaded`,
-          data.offers[0].title
-        ];
+          `${offers.length} Active Offers Loaded`,
+          offers[0] ? offers[0].title : ""
+        ].filter(Boolean);
       case "menu-book":
         return ["Interactive 3D Page-Flip Menu", "All Dishes & Cocktails Synced from js/data.js"];
       case "fire-steam":
         return ["Interactive Fire & Steam Comparison Slider", "Video & Dual-Station Controls"];
       case "booking":
         return [
-          `Seating Zones: ${data.restaurant.seatingZones.join(" · ")}`,
-          `Direct Phone: ${data.restaurant.phone}`
+          `Seating Zones: ${(rest.seatingZones || []).join(" · ")}`,
+          `Direct Phone: ${rest.phone || ""}`
         ];
       default:
         return [];
@@ -208,47 +277,77 @@
   }
 
   function formatHour24(hourFloat) {
-    if (hourFloat === 24) return "00:00";
-    const hrs = Math.floor(hourFloat);
-    const mins = Math.round((hourFloat - hrs) * 60);
+    const normalized = ((Number(hourFloat) || 0) % 24 + 24) % 24;
+    const hrs = Math.floor(normalized);
+    const mins = Math.round((normalized - hrs) * 60);
     return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+  }
+
+  function isValidOpenRange(dayCfg) {
+    return Boolean(
+      dayCfg &&
+      !dayCfg.closed &&
+      !/closed/i.test(dayCfg.hours || "") &&
+      Array.isArray(dayCfg.open24hIndex) &&
+      dayCfg.open24hIndex.length >= 2 &&
+      Number.isFinite(Number(dayCfg.open24hIndex[0])) &&
+      Number.isFinite(Number(dayCfg.open24hIndex[1]))
+    );
   }
 
   function getOpeningStatusLabel() {
     const days = data.openingHours && data.openingHours.days;
+    const summary = (data.openingHours && data.openingHours.summary) || "OPEN DAILY";
     if (!Array.isArray(days) || days.length !== 7) {
-      return data.openingHours.summary;
+      return summary;
     }
     const now = new Date();
-    // JS getDay(): 0 = Sun, 1 = Mon ... 6 = Sat -> map to Monday-first array
     const mapIdx = (now.getDay() + 6) % 7;
     const today = days[mapIdx];
     const hourFloat = now.getHours() + now.getMinutes() / 60;
-    const [openH, closeH] = today.open24hIndex;
 
-    if (hourFloat >= openH && hourFloat < closeH) {
-      return `OPEN NOW · UNTIL ${formatHour24(closeH)}`;
+    if (isValidOpenRange(today)) {
+      const openH = Number(today.open24hIndex[0]);
+      const rawCloseH = Number(today.open24hIndex[1]);
+      const closeH = rawCloseH <= openH ? rawCloseH + 24 : rawCloseH;
+      const effectiveHour = hourFloat < openH && rawCloseH <= openH ? hourFloat + 24 : hourFloat;
+      if (effectiveHour >= openH && effectiveHour < closeH) {
+        return `OPEN NOW · UNTIL ${formatHour24(rawCloseH)}`;
+      }
+      if (hourFloat < openH) {
+        return `CLOSED · OPENS AT ${formatHour24(openH)} (${today.day.slice(0, 3).toUpperCase()})`;
+      }
     }
-    const nextDay = hourFloat >= closeH ? days[(mapIdx + 1) % 7] : today;
-    const nextOpen = formatHour24(nextDay.open24hIndex[0]);
-    return `CLOSED · OPENS AT ${nextOpen} (${nextDay.day.slice(0, 3).toUpperCase()})`;
+
+    for (let offset = 1; offset <= 7; offset += 1) {
+      const nextDay = days[(mapIdx + offset) % 7];
+      if (isValidOpenRange(nextDay)) {
+        const nextOpen = formatHour24(Number(nextDay.open24hIndex[0]));
+        return `CLOSED · OPENS AT ${nextOpen} (${String(nextDay.day || "").slice(0, 3).toUpperCase()})`;
+      }
+    }
+
+    return "TEMPORARILY CLOSED";
   }
 
   function attachProgressiveDishImage(container, dish) {
     if (!container || !dish || !dish.image) return;
+    const primarySrc = safeUrl(dish.imageThumb || dish.image, false);
+    const fullSrc = safeUrl(dish.image, false);
+    if (!primarySrc) return;
 
     const img = document.createElement("img");
-    img.alt = dish.name;
+    img.alt = dish.name || "";
     img.decoding = "async";
     img.onerror = () => img.remove();
-    img.src = dish.imageThumb || dish.image;
+    img.src = primarySrc;
     container.prepend(img);
 
-    if (dish.imageThumb && dish.image && dish.imageThumb !== dish.image) {
+    if (dish.imageThumb && fullSrc && primarySrc !== fullSrc) {
       const hiRes = new Image();
-      hiRes.src = dish.image;
+      hiRes.src = fullSrc;
       const swap = () => {
-        img.src = dish.image;
+        if (img.isConnected) img.src = fullSrc;
       };
       if (typeof hiRes.decode === "function") {
         hiRes.decode().then(swap).catch(() => {});
@@ -262,13 +361,25 @@
     if (!url || typeof url !== "string") return "";
     const trimmed = url.trim();
     const match = trimmed.match(
-      /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
+      /(?:(?:www\.|m\.)?(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
     );
     return match ? match[1] : "";
   }
 
   function buildHeroMarkup() {
-    const firstDish = data.dishes[0];
+    const dishes = Array.isArray(data.dishes) ? data.dishes : [];
+    const rest = data.restaurant || {};
+    const cur = rest.currency || "₹";
+    const firstDish = dishes[0] || {
+      number: "01",
+      name: "Chef's Selection",
+      titleTop: "CHEF'S",
+      titleHighlight: "SELECTION",
+      category: "Signature",
+      diet: "veg",
+      price: 0,
+      shortDesc: "Explore our curated seasonal plates crafted fresh daily."
+    };
     const openLabel = getOpeningStatusLabel();
 
     return `
@@ -277,20 +388,20 @@
         <div class="container">
           <div class="hero-layout">
             <div class="hero-copy">
-              <div class="hero-brand-line">${data.restaurant.subtitle}</div>
+              <div class="hero-brand-line">${esc(rest.subtitle || "")}</div>
 
               <div class="hero-dish-meta tabular-nums">
-                <span id="hero-dish-counter">01 / ${String(data.dishes.length).padStart(2, "0")}</span>
+                <span id="hero-dish-counter">01 / ${String(Math.max(1, dishes.length)).padStart(2, "0")}</span>
                 <span class="hero-dish-meta-divider" aria-hidden="true"></span>
-                <span id="hero-dish-category" class="hero-dish-meta-cat">${firstDish.category}</span>
+                <span id="hero-dish-category" class="hero-dish-meta-cat">${esc(firstDish.category || "")}</span>
               </div>
 
               <h1 id="hero-dish-title" class="hero-dish-title">
-                <span id="hero-title-top" class="hero-dish-title-top">${firstDish.titleTop}</span>
-                <span id="hero-title-highlight" class="hero-dish-title-highlight">${firstDish.titleHighlight}</span>
+                <span id="hero-title-top" class="hero-dish-title-top">${esc(firstDish.titleTop || "")}</span>
+                <span id="hero-title-highlight" class="hero-dish-title-highlight">${esc(firstDish.titleHighlight || "")}</span>
               </h1>
 
-              <p id="hero-dish-desc" class="hero-dish-desc">${firstDish.shortDesc}</p>
+              <p id="hero-dish-desc" class="hero-dish-desc">${esc(firstDish.shortDesc || "")}</p>
 
               <div class="hero-price-row">
                 <span
@@ -299,17 +410,17 @@
                   aria-label="${firstDish.diet === "non-veg" ? "Non-vegetarian" : "Vegetarian"}"
                   title="${firstDish.diet === "non-veg" ? "Non-vegetarian" : "Vegetarian"}"
                 ></span>
-                <span id="hero-dish-price" class="hero-price tabular-nums">${data.restaurant.currency}${firstDish.price}</span>
-                <button id="hero-view-dish" class="btn-view-dish" type="button">
+                <span id="hero-dish-price" class="hero-price tabular-nums">${esc(cur)}${Number(firstDish.price) || 0}</span>
+                <button id="hero-view-dish" class="btn-view-dish" type="button"${dishes.length ? "" : " disabled"}>
                   <span>VIEW THE DISH</span>
                   <span aria-hidden="true">→</span>
                 </button>
               </div>
 
               <div class="hero-controls-row" role="group" aria-label="Signature dishes navigation">
-                <button id="hero-prev" class="hero-arrow-btn" type="button" aria-label="Previous dish">←</button>
+                <button id="hero-prev" class="hero-arrow-btn" type="button" aria-label="Previous dish"${dishes.length < 2 ? " disabled" : ""}>←</button>
                 <div id="hero-dashes" class="hero-dashes"></div>
-                <button id="hero-next" class="hero-arrow-btn" type="button" aria-label="Next dish">→</button>
+                <button id="hero-next" class="hero-arrow-btn" type="button" aria-label="Next dish"${dishes.length < 2 ? " disabled" : ""}>→</button>
               </div>
 
               <p class="hero-hint">
@@ -344,7 +455,7 @@
 
               <div class="hero-open-pill" aria-label="Opening hours status">
                 <span class="hero-open-icon" aria-hidden="true"></span>
-                <span id="hero-open-label">${openLabel}</span>
+                <span id="hero-open-label">${esc(openLabel)}</span>
               </div>
             </div>
           </div>
@@ -364,7 +475,7 @@
 
             <div class="dish-inspector-info">
               <div class="hero-dish-meta tabular-nums">
-                <span id="inspector-index">01 / 08</span>
+                <span id="inspector-index">01 / ${String(Math.max(1, dishes.length)).padStart(2, "0")}</span>
                 <span class="hero-dish-meta-divider" aria-hidden="true"></span>
                 <span id="inspector-category" class="hero-dish-meta-cat"></span>
               </div>
@@ -458,38 +569,41 @@
   function buildKitchenMarkup() {
     const k = data.kitchen;
     if (!k) return "";
-    const cur = data.restaurant.currency;
+    const cur = (data.restaurant && data.restaurant.currency) || "₹";
 
     const combosMarkup = (k.combos || [])
       .map((combo) => {
-        const savings = Math.max(0, combo.oldPrice - combo.price);
+        const price = Number(combo.price) || 0;
+        const oldPrice = Number(combo.oldPrice) || 0;
+        const savings = Math.max(0, oldPrice - price);
+        const comboImg = safeUrl(combo.image, false);
         return `
-          <article class="combo-card" data-combo-id="${combo.id}">
-            <div class="combo-media" style="background-color: ${combo.placeholderColor};">
-              ${combo.image ? `<img src="${combo.image}" alt="${combo.title}" loading="lazy" />` : ""}
+          <article class="combo-card" data-combo-id="${esc(combo.id)}">
+            <div class="combo-media" style="background-color: ${esc(combo.placeholderColor || "#5C2212")};">
+              ${comboImg ? `<img src="${esc(comboImg)}" alt="${esc(combo.title)}" loading="lazy" />` : ""}
               <div class="combo-media-scrim" aria-hidden="true"></div>
-              ${!combo.image ? `<span class="combo-placeholder-title">${combo.title}</span>` : ""}
-              <span class="combo-tag">${combo.tag}</span>
-              <span class="combo-station">${combo.station}</span>
-              <span class="combo-rating tabular-nums" aria-label="Rated ${combo.rating} stars from ${combo.reviews} reviews">
-                <span>${combo.rating} ★</span>
-                <span class="combo-rating-reviews">${combo.reviews}</span>
+              <span class="combo-placeholder-title">${esc(combo.title)}</span>
+              <span class="combo-tag">${esc(combo.tag || "")}</span>
+              <span class="combo-station">${esc(combo.station || "")}</span>
+              <span class="combo-rating tabular-nums" aria-label="Rated ${esc(combo.rating || "4.9")} stars from ${esc(combo.reviews || "500+")} reviews">
+                <span>${esc(combo.rating || "4.9")} ★</span>
+                <span class="combo-rating-reviews">${esc(combo.reviews || "500+")}</span>
               </span>
             </div>
 
             <div class="combo-body">
-              <h3 class="combo-title">${combo.title}</h3>
-              <p class="combo-includes">${combo.includes}</p>
+              <h3 class="combo-title">${esc(combo.title)}</h3>
+              <p class="combo-includes">${esc(combo.includes || "")}</p>
 
               <div class="combo-price-row">
                 <div class="combo-prices tabular-nums">
-                  <span class="combo-old-price">${cur}${Number(combo.oldPrice).toLocaleString("en-IN")}</span>
-                  <span class="combo-new-price">${cur}${Number(combo.price).toLocaleString("en-IN")}</span>
+                  <span class="combo-old-price">${esc(cur)}${oldPrice.toLocaleString("en-IN")}</span>
+                  <span class="combo-new-price">${esc(cur)}${price.toLocaleString("en-IN")}</span>
                 </div>
-                <span class="combo-save-pill tabular-nums">Save ${cur}${Number(savings).toLocaleString("en-IN")}</span>
+                <span class="combo-save-pill tabular-nums">Save ${esc(cur)}${savings.toLocaleString("en-IN")}</span>
               </div>
 
-              <button type="button" class="combo-book-btn" data-combo-select="${combo.id}">
+              <button type="button" class="combo-book-btn" data-combo-select="${esc(combo.id)}">
                 <span>RESERVE THIS COMBO</span>
                 <span aria-hidden="true">→</span>
               </button>
@@ -505,14 +619,22 @@
       ? `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&rel=0&modestbranding=1&playsinline=1`
       : "";
     const ytPoster = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : "";
+    const safePoster = safeUrl(k.posterImage, false) || ytPoster;
+    const safeVid = safeUrl(k.videoSrc, false);
+    const safeVidMob = safeUrl(k.videoMobileSrc, false) || safeVid;
+    const badgeLabel = ytId
+      ? "LIVE LINE · PLAYING"
+      : (safeVid || safeVidMob)
+        ? "LIVE LINE · VIDEO"
+        : "BURHANPUR KITCHEN · LIVE";
 
     const stageMediaHtml = ytId
       ? `
             <div class="kitchen-video-frame-wrap" aria-hidden="true">
-              <img class="kitchen-video-poster" src="${k.posterImage || ytPoster}" alt="" loading="lazy" />
+              ${safePoster ? `<img class="kitchen-video-poster" src="${esc(safePoster)}" alt="" loading="lazy" />` : ""}
               <iframe
                 class="kitchen-video-iframe"
-                src="${ytEmbedSrc}"
+                src="${esc(ytEmbedSrc)}"
                 title="NaCl Kitchen &amp; Combos Video"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 referrerpolicy="strict-origin-when-cross-origin"
@@ -528,9 +650,9 @@
               loop
               playsinline
               preload="none"
-              ${k.posterImage ? `poster="${k.posterImage}"` : ""}
-              data-src="${k.videoSrc || ""}"
-              data-src-mobile="${k.videoMobileSrc || k.videoSrc || ""}"
+              ${safePoster ? `poster="${esc(safePoster)}"` : ""}
+              data-src="${esc(safeVid)}"
+              data-src-mobile="${esc(safeVidMob)}"
               aria-hidden="true"
             ></video>
         `;
@@ -541,22 +663,22 @@
           <div class="kitchen-stage">
             ${stageMediaHtml}
             <div class="kitchen-scrim" aria-hidden="true"></div>
-            <span class="kitchen-video-badge" id="kitchen-video-status">${ytId ? "LIVE LINE · PLAYING" : "LIVE LINE · VIDEO READY"}</span>
+            <span class="kitchen-video-badge" id="kitchen-video-status">${esc(badgeLabel)}</span>
 
             <div class="kitchen-copy">
-              <div class="kitchen-eyebrow">${k.eyebrow}</div>
+              <div class="kitchen-eyebrow">${esc(k.eyebrow || "")}</div>
               <h2 id="heading-kitchen" class="kitchen-headline">
-                ${k.headlineLine1}<br />
-                <span class="kitchen-headline-accent">${k.headlineHighlight}</span> ${k.headlineLine2Suffix}
+                ${esc(k.headlineLine1 || "")}<br />
+                <span class="kitchen-headline-accent">${esc(k.headlineHighlight || "")}</span> ${esc(k.headlineLine2Suffix || "")}
               </h2>
-              <p class="kitchen-desc">${k.description}</p>
-              <a href="${k.ctaHref}" class="btn-kitchen-cta">
-                <span>${k.ctaLabel}</span>
+              <p class="kitchen-desc">${esc(k.description || "")}</p>
+              <a href="${esc(safeUrl(k.ctaHref, false) || "#menu-book")}" class="btn-kitchen-cta">
+                <span>${esc(k.ctaLabel || "See the menu")}</span>
                 <span aria-hidden="true">→</span>
               </a>
               <p class="kitchen-caption tabular-nums">
-                <span class="kitchen-caption-num">${k.captionIndex}</span>
-                <span>${k.captionLabel}</span>
+                <span class="kitchen-caption-num">${esc(k.captionIndex || "01")}</span>
+                <span>${esc(k.captionLabel || "")}</span>
               </p>
             </div>
           </div>
@@ -571,30 +693,32 @@
 
   function buildDiningStripsMarkup() {
     const d = data.dining;
-    if (!d || !Array.isArray(d.strips)) return "";
+    if (!d || !Array.isArray(d.strips) || !d.strips.length) return "";
     const defaultIdx = typeof d.defaultOpenIndex === "number" ? d.defaultOpenIndex : 1;
+    const shortName = ((data.restaurant && data.restaurant.shortName) || "NaCl").toUpperCase();
 
     const stripsHtml = d.strips
       .map((strip, idx) => {
         const isOpen = idx === defaultIdx;
+        const imgUrl = safeUrl(strip.image, false);
         return `
           <button
             type="button"
             class="dining-strip${isOpen ? " is-open" : ""}"
             data-strip-index="${idx}"
-            data-strip-bg="${strip.placeholderColor}"
+            data-strip-bg="${esc(strip.placeholderColor || "#4E2216")}"
             aria-expanded="${isOpen ? "true" : "false"}"
           >
-            ${strip.image ? `<img class="dining-strip-img" src="${strip.image}" alt="${strip.title}" loading="lazy" />` : ""}
+            ${imgUrl ? `<img class="dining-strip-img" src="${esc(imgUrl)}" alt="${esc(strip.title)}" loading="lazy" />` : ""}
             <span class="dining-strip-scrim" aria-hidden="true"></span>
             <span class="dining-strip-vertical" aria-hidden="true">
-              <span>${strip.label}</span>
+              <span>${esc(strip.label || "")}</span>
               <span class="dining-strip-vertical-plus">+</span>
             </span>
             <span class="dining-strip-open-content">
-              <span class="dining-strip-kicker">${strip.kicker}</span>
-              <span class="dining-strip-title">${strip.title}</span>
-              <span class="dining-strip-caption">${strip.caption}</span>
+              <span class="dining-strip-kicker">${esc(strip.kicker || "")}</span>
+              <span class="dining-strip-title">${esc(strip.title || "")}</span>
+              <span class="dining-strip-caption">${esc(strip.caption || "")}</span>
             </span>
           </button>
         `;
@@ -605,9 +729,9 @@
       <section id="dining-strips" class="section-shell dining-section surface-white" aria-labelledby="heading-dining-strips">
         <div class="container dining-container">
           <header class="dining-header">
-            <div class="dining-eyebrow">${d.eyebrow}</div>
-            <h2 id="heading-dining-strips" class="dining-heading">DINING AT ${data.restaurant.shortName.toUpperCase()}</h2>
-            <p class="dining-subtitle">${d.subtitle}</p>
+            <div class="dining-eyebrow">${esc(d.eyebrow || "")}</div>
+            <h2 id="heading-dining-strips" class="dining-heading">DINING AT ${esc(shortName)}</h2>
+            <p class="dining-subtitle">${esc(d.subtitle || "")}</p>
           </header>
 
           <div id="dining-strips-row" class="dining-strips-row">
@@ -621,6 +745,7 @@
   function buildCocktailsMarkup() {
     const reel = data.cocktailReel || {};
     const drinks = Array.isArray(data.cocktails) ? data.cocktails : [];
+    const cur = (data.restaurant && data.restaurant.currency) || "₹";
     const totalPadded = String(drinks.length).padStart(2, "0");
     const firstWord = Array.isArray(reel.typingWords) && reel.typingWords.length ? reel.typingWords[0] : "SMOKED";
     const suffix = reel.headlineSuffix || "POURS.";
@@ -632,33 +757,35 @@
       .map((drink, idx) => {
         const baseTilt = tiltPattern[idx % tiltPattern.length];
         const offsetY = offsetPattern[idx % offsetPattern.length];
+        const imgUrl = safeUrl(drink.image, false);
+        const priceNum = Number(drink.price) || 0;
         return `
           <article
             class="cocktail-card"
             style="--card-base-tilt: ${baseTilt}deg; --card-offset-y: ${offsetY}px;"
           >
-            <span class="cocktail-card-num tabular-nums" aria-hidden="true">${drink.number}</span>
+            <span class="cocktail-card-num tabular-nums" aria-hidden="true">${esc(drink.number || String(idx + 1).padStart(2, "0"))}</span>
             <button
               type="button"
               class="cocktail-card-btn"
-              data-cocktail-bg="${drink.placeholderColor}"
-              data-cocktail-id="${drink.id}"
+              data-cocktail-bg="${esc(drink.placeholderColor || "#61121E")}"
+              data-cocktail-id="${esc(drink.id)}"
               aria-expanded="false"
-              aria-label="${drink.name}, ${drink.spirit}, ${data.restaurant.currency}${drink.price}. Tap for tasting notes."
+              aria-label="${esc(drink.name)}, ${esc(drink.spirit || "")}, ${esc(cur)}${priceNum}. Tap for tasting notes."
             >
-              ${drink.image ? `<img class="cocktail-card-img" src="${drink.image}" alt="${drink.name}" loading="lazy" />` : ""}
+              ${imgUrl ? `<img class="cocktail-card-img" src="${esc(imgUrl)}" alt="${esc(drink.name)}" loading="lazy" />` : ""}
               <span class="cocktail-card-sheen" aria-hidden="true"></span>
               <span class="cocktail-card-top">
-                <span class="cocktail-card-tag">${drink.tag}</span>
-                <span class="cocktail-card-price tabular-nums">${data.restaurant.currency}${drink.price}</span>
+                <span class="cocktail-card-tag">${esc(drink.tag || "")}</span>
+                <span class="cocktail-card-price tabular-nums">${esc(cur)}${priceNum}</span>
               </span>
               <span class="cocktail-card-body">
-                <span class="cocktail-card-spirit">${drink.spirit}</span>
-                <h3 class="cocktail-card-name">${drink.name}</h3>
+                <span class="cocktail-card-spirit">${esc(drink.spirit || "")}</span>
+                <h3 class="cocktail-card-name">${esc(drink.name)}</h3>
               </span>
               <span class="cocktail-card-notes" aria-hidden="true">
-                <span class="cocktail-card-notes-title">${drink.name}</span>
-                <p class="cocktail-card-notes-desc">${drink.description}</p>
+                <span class="cocktail-card-notes-title">${esc(drink.name)}</span>
+                <p class="cocktail-card-notes-desc">${esc(drink.description || "")}</p>
                 <span class="cocktail-card-notes-hint">Tap again to close</span>
               </span>
             </button>
@@ -677,8 +804,8 @@
           <div class="cocktail-stage">
             <div class="container cocktail-headline-wrap">
               <h2 id="heading-cocktails" class="cocktail-headline">
-                <span class="cocktail-type-line"><span id="cocktail-type-word" class="cocktail-type-word">${firstWord}</span><span class="cocktail-type-cursor" aria-hidden="true"></span></span>
-                <span class="cocktail-headline-suffix">${suffix}</span>
+                <span class="cocktail-type-line"><span id="cocktail-type-word" class="cocktail-type-word">${esc(firstWord)}</span><span class="cocktail-type-cursor" aria-hidden="true"></span></span>
+                <span class="cocktail-headline-suffix">${esc(suffix)}</span>
               </h2>
             </div>
 
@@ -690,9 +817,9 @@
           </div>
 
           <div class="container cocktail-footer-bar">
-            <span class="cocktail-eyebrow">${reel.eyebrow || ""}</span>
+            <span class="cocktail-eyebrow">${esc(reel.eyebrow || "")}</span>
             <div class="cocktail-progress-pill">
-              <span class="cocktail-progress-label">${reel.scrollPrompt || "SCROLL"} →</span>
+              <span class="cocktail-progress-label">${esc(reel.scrollPrompt || "SCROLL")} →</span>
               <span class="cocktail-progress-track" aria-hidden="true">
                 <span id="cocktail-progress-fill" class="cocktail-progress-fill"></span>
               </span>
@@ -707,66 +834,67 @@
   function buildOffersMarkup() {
     const offers = Array.isArray(data.offers) ? data.offers : [];
     if (!offers.length) return "";
-    const siteDomain = String(data.restaurant.website || "naclburhanpur.com")
+    const rest = data.restaurant || {};
+    const shortName = (rest.shortName || "NaCl").toUpperCase();
+    const cityName = (rest.city || "Burhanpur").toUpperCase();
+    const siteDomain = String(rest.website || "naclburhanpur.com")
       .replace(/^https?:\/\//, "")
       .replace(/\/$/, "")
       .toUpperCase();
 
     const slidesHtml = offers
       .map((offer, idx) => {
-        const titleTop = offer.titleTop || offer.title;
+        const titleTop = offer.titleTop || offer.title || "";
         const titleBottom = offer.titleHighlight || "";
         const daysLine = offer.days || offer.eyebrow || "";
         const savingTop = offer.savingTop || "SAVE";
         const savingMain = offer.savingMain || offer.highlight || "";
         const savingBottom = offer.savingBottom || "";
-        const dishLabel = offer.dishName || offer.title;
+        const dishLabel = offer.dishName || offer.title || "";
+        const imgUrl = safeUrl(offer.image, false);
 
         return `
           <article
             class="offer-slide"
             data-offer-index="${idx}"
-            data-offer-bg="${offer.themeColor || "#7B0B1F"}"
+            data-offer-bg="${esc(offer.themeColor || "#7B0B1F")}"
             role="group"
             aria-roledescription="slide"
-            aria-label="Offer ${idx + 1} of ${offers.length}: ${offer.title}"
+            aria-label="Offer ${idx + 1} of ${offers.length}: ${esc(offer.title || titleTop)}"
           >
             <div class="offer-copy">
-              <div class="offer-brand">${data.restaurant.shortName.toUpperCase()} · ${data.restaurant.city.toUpperCase()}</div>
-              ${offer.kicker ? `<span class="offer-kicker">${offer.kicker}</span>` : ""}
+              <div class="offer-brand">${esc(shortName)} · ${esc(cityName)}</div>
+              ${offer.kicker ? `<span class="offer-kicker">${esc(offer.kicker)}</span>` : ""}
               <h3 class="offer-title">
-                <span class="offer-title-top">${titleTop}</span>
-                ${titleBottom ? `<span class="offer-title-highlight">${titleBottom}</span>` : ""}
+                <span class="offer-title-top">${esc(titleTop)}</span>
+                ${titleBottom ? `<span class="offer-title-highlight">${esc(titleBottom)}</span>` : ""}
               </h3>
-              ${daysLine ? `<span class="offer-days">${daysLine}</span>` : ""}
-              <p class="offer-desc">${offer.description}</p>
+              ${daysLine ? `<span class="offer-days">${esc(daysLine)}</span>` : ""}
+              <p class="offer-desc">${esc(offer.description || "")}</p>
               <div class="offer-actions">
-                <a class="offer-cta" href="${offer.ctaHref || "#booking"}">${offer.ctaLabel || "Book Now"}</a>
-                ${offer.priceNote ? `<span class="offer-price-note tabular-nums">${offer.priceNote}</span>` : ""}
+                <a class="offer-cta" href="${esc(safeUrl(offer.ctaHref, false) || "#booking")}">${esc(offer.ctaLabel || "Book Now")}</a>
+                ${offer.priceNote ? `<span class="offer-price-note tabular-nums">${esc(offer.priceNote)}</span>` : ""}
               </div>
             </div>
 
             <div class="offer-visual">
               <div class="offer-halo">
-                <div class="offer-plate" data-offer-plate-bg="${offer.dishColor || "#6B2418"}">
-                  ${
-                    offer.image
-                      ? `<img class="offer-plate-img" src="${offer.image}" alt="${dishLabel}" loading="lazy" />`
-                      : `<span class="offer-plate-placeholder">
-                           <span class="offer-plate-kicker">${data.restaurant.shortName}</span>
-                           <span class="offer-plate-name">${dishLabel}</span>
-                         </span>`
-                  }
+                <div class="offer-plate" data-offer-plate-bg="${esc(offer.dishColor || "#6B2418")}">
+                  ${imgUrl ? `<img class="offer-plate-img" src="${esc(imgUrl)}" alt="${esc(dishLabel)}" loading="lazy" />` : ""}
+                  <span class="offer-plate-placeholder">
+                    <span class="offer-plate-kicker">${esc(rest.shortName || "NaCl")}</span>
+                    <span class="offer-plate-name">${esc(dishLabel)}</span>
+                  </span>
                 </div>
-                <div class="offer-saving-stamp" aria-label="${savingTop} ${savingMain} ${savingBottom}">
-                  <span class="offer-saving-top">${savingTop}</span>
-                  <span class="offer-saving-main tabular-nums">${savingMain}</span>
-                  ${savingBottom ? `<span class="offer-saving-bottom">${savingBottom}</span>` : ""}
+                <div class="offer-saving-stamp" aria-label="${esc(savingTop)} ${esc(savingMain)} ${esc(savingBottom)}">
+                  <span class="offer-saving-top">${esc(savingTop)}</span>
+                  <span class="offer-saving-main tabular-nums">${esc(savingMain)}</span>
+                  ${savingBottom ? `<span class="offer-saving-bottom">${esc(savingBottom)}</span>` : ""}
                 </div>
               </div>
             </div>
 
-            <span class="offer-domain-mark" aria-hidden="true">${siteDomain}</span>
+            <span class="offer-domain-mark" aria-hidden="true">${esc(siteDomain)}</span>
           </article>
         `;
       })
@@ -779,7 +907,7 @@
             type="button"
             class="offers-dot${idx === 0 ? " is-active" : ""}"
             data-offer-dot="${idx}"
-            aria-label="Go to offer ${idx + 1}: ${offer.title}"
+            aria-label="Go to offer ${idx + 1}: ${esc(offer.title || "")}"
             aria-current="${idx === 0 ? "true" : "false"}"
           ></button>
         `
@@ -789,7 +917,7 @@
     return `
       <section id="offers" class="section-shell offers-section" aria-roledescription="carousel" aria-labelledby="heading-offers">
         <div class="container offers-container">
-          <h2 id="heading-offers" class="sr-only">Featured Offers & Specials at ${data.restaurant.name}</h2>
+          <h2 id="heading-offers" class="sr-only">Featured Offers & Specials at ${esc(rest.name || "NaCl Restaurant")}</h2>
 
           <div id="offers-stage" class="offers-stage">
             <div id="offers-viewport" class="offers-viewport">
@@ -811,6 +939,7 @@
   }
 
   function buildMenuBookRightPage(chapter, pageNumStr, legendText) {
+    const cur = (data.restaurant && data.restaurant.currency) || "₹";
     const itemsHtml = (chapter.items || [])
       .map((item) => {
         const isNonVeg = item.diet === "non-veg";
@@ -818,54 +947,97 @@
           <li class="menu-dish-row">
             <div class="menu-dish-main">
               <span class="menu-diet-dot${isNonVeg ? " menu-diet-dot--nonveg" : ""}" title="${isNonVeg ? "Non-veg" : "Veg"}" aria-label="${isNonVeg ? "Non-veg" : "Veg"}"></span>
-              <span class="menu-dish-name">${item.name}</span>
+              <span class="menu-dish-name">${esc(item.name)}</span>
               <span class="menu-dish-dots" aria-hidden="true"></span>
-              <span class="menu-dish-price tabular-nums">${data.restaurant.currency}${item.price}</span>
+              <span class="menu-dish-price tabular-nums">${esc(cur)}${Number(item.price) || 0}</span>
             </div>
-            ${item.desc ? `<p class="menu-dish-desc">${item.desc}</p>` : ""}
+            ${item.desc ? `<p class="menu-dish-desc">${esc(item.desc)}</p>` : ""}
           </li>
         `;
       })
       .join("");
 
+    const chImg = safeUrl(chapter.image, false);
+    const waveSvg = `
+      <svg class="menu-right-wave" viewBox="0 0 420 12" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 7 C 68 2, 134 11, 210 6 C 286 1, 352 10, 418 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    `;
+
+    const extraNote = String(legendText || "").includes("·")
+      ? String(legendText).split("·").pop().trim()
+      : (legendText || "₹, taxes as applicable");
+
     return `
       <div class="menu-page-pad">
-        <div class="menu-mobile-photo" data-menu-photo-bg="${chapter.imageColor || "#6B2418"}">
-          ${chapter.image ? `<img src="${chapter.image}" alt="${chapter.title}" loading="lazy" />` : ""}
-          <span class="menu-mobile-photo-text">${chapter.imageLabel || chapter.title}</span>
-          <span class="menu-right-stamp">${chapter.stampText || ""}</span>
+        <div class="menu-mobile-photo" data-menu-photo-bg="${esc(chapter.imageColor || "#6B2418")}">
+          ${chImg ? `<img src="${esc(chImg)}" alt="${esc(chapter.title)}" loading="lazy" />` : ""}
+          <span class="menu-mobile-photo-text">${esc(chapter.imageLabel || chapter.title || "")}</span>
+          <span class="menu-right-stamp">${esc(chapter.stampText || "")}</span>
         </div>
 
         <div class="menu-right-top">
           <div>
-            <span class="menu-right-chapter">${chapter.chapterLabel}</span>
-            <h3 class="menu-right-title">${chapter.title}</h3>
+            <span class="menu-right-chapter">${esc(chapter.chapterLabel || "")}</span>
+            <h3 class="menu-right-title">${esc(chapter.title || "")}</h3>
           </div>
-          <span class="menu-right-stamp" aria-hidden="true">${chapter.stampText || ""}</span>
+          <span class="menu-right-stamp" aria-hidden="true">${esc(chapter.stampText || "")}</span>
         </div>
 
-        <p class="menu-right-sub">${chapter.subtitle || ""}</p>
+        ${waveSvg}
+
+        <p class="menu-right-sub">${esc(chapter.subtitle || "")}</p>
         <ul class="menu-dishes-list">${itemsHtml}</ul>
 
         <div class="menu-right-footer">
-          <span>${legendText || ""}</span>
-          <span class="tabular-nums">${pageNumStr}</span>
+          <span class="menu-footer-legend">
+            <span class="menu-diet-dot" aria-hidden="true"></span>
+            <span>Veg</span>
+            <span class="menu-footer-sep" aria-hidden="true">·</span>
+            <span class="menu-diet-dot menu-diet-dot--nonveg" aria-hidden="true"></span>
+            <span>Non-veg</span>
+            <span class="menu-footer-sep" aria-hidden="true">·</span>
+            <span>${esc(extraNote)}</span>
+          </span>
+          <span class="tabular-nums menu-footer-pnum">${esc(pageNumStr)}</span>
         </div>
       </div>
     `;
   }
 
   function buildMenuBookLeftChapterPage(chapter, pageNumStr) {
+    const chImg = safeUrl(chapter.image, false);
+    const items = Array.isArray(chapter.items) ? chapter.items : [];
+    const prices = items.map((it) => Number(it.price) || 0).filter((p) => p > 0);
+    const minPrice = prices.length ? Math.min(...prices) : 0;
+    const maxPrice = prices.length ? Math.max(...prices) : 0;
+    const priceRange = prices.length
+      ? (minPrice === maxPrice ? `₹${minPrice}` : `₹${minPrice} – ₹${maxPrice}`)
+      : "";
+
     return `
       <div class="menu-page-pad">
-        <div class="menu-left-photo" data-menu-photo-bg="${chapter.imageColor || "#6B2418"}">
-          ${chapter.image ? `<img src="${chapter.image}" alt="${chapter.title}" loading="lazy" />` : ""}
-          <span class="menu-left-photo-label">${chapter.imageLabel || chapter.title}</span>
+        <div class="menu-left-photo menu-left-photo--chapter" data-menu-photo-bg="${esc(chapter.imageColor || "#6B2418")}">
+          ${chImg ? `<img src="${esc(chImg)}" alt="${esc(chapter.title)}" loading="lazy" />` : ""}
+          <span class="menu-left-photo-label">${esc(chapter.imageLabel || chapter.title || "")}</span>
         </div>
-        <span class="menu-left-kicker">${chapter.chapterLabel}</span>
-        <h3 class="menu-left-title">${chapter.title}</h3>
-        <p class="menu-left-copy">${chapter.leftCaption || chapter.subtitle || ""}</p>
-        <div class="menu-page-num tabular-nums">${pageNumStr}</div>
+        <span class="menu-left-kicker">${esc(chapter.chapterLabel || "")}</span>
+        <h3 class="menu-left-title">${esc(chapter.title || "")}</h3>
+        <svg class="menu-right-wave menu-left-wave" viewBox="0 0 420 12" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M2 7 C 68 2, 134 11, 210 6 C 286 1, 352 10, 418 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <p class="menu-left-copy">${esc(chapter.leftCaption || chapter.subtitle || "")}</p>
+        <div class="menu-chapter-meta">
+          <div class="menu-chapter-stat">
+            <span class="menu-chapter-stat-label">KITCHEN STATION</span>
+            <span class="menu-chapter-stat-val">${esc(chapter.imageLabel || chapter.title || "")}</span>
+          </div>
+          <div class="menu-chapter-stat">
+            <span class="menu-chapter-stat-label">PLATES ON PAGE</span>
+            <span class="menu-chapter-stat-val tabular-nums">${items.length} Signature Plates${priceRange ? ` · ${esc(priceRange)}` : ""}</span>
+          </div>
+        </div>
+        <div class="menu-page-num tabular-nums">${esc(pageNumStr)}</div>
       </div>
     `;
   }
@@ -874,15 +1046,19 @@
     const mb = data.menuBook;
     if (!mb || !Array.isArray(mb.chapters) || !mb.chapters.length) return "";
     const chapters = mb.chapters;
+    const rest = data.restaurant || {};
+    const coverLogoUrl = safeUrl(mb.coverLogo || rest.logo, false);
+    const welcomeImgUrl = safeUrl(mb.welcomeImage, false);
 
     // Build Index list for Spread 1 Left Page
     const indexListHtml = chapters
       .map((ch, idx) => {
         const rightPageNum = String((idx + 1) * 2 + 1).padStart(2, "0");
+        const chLabel = String(ch.chapterLabel || `CHAPTER ${idx + 1}`).replace("CHAPTER ", "");
         return `
           <li>
             <button type="button" class="menu-index-btn" data-menu-jump="${idx + 1}">
-              <span>${ch.chapterLabel.replace("CHAPTER ", "")} · ${ch.chipLabel}</span>
+              <span>${esc(chLabel)} · ${esc(ch.chipLabel || ch.title || "")}</span>
               <span class="menu-index-dots" aria-hidden="true"></span>
               <span class="menu-index-num tabular-nums">${rightPageNum}</span>
             </button>
@@ -896,24 +1072,25 @@
       <div class="menu-leaf is-settled-right" data-leaf-index="0">
         <div class="menu-leaf-face menu-leaf-face--front menu-cover-face">
           <span class="menu-cover-frame" aria-hidden="true"></span>
-          <span class="menu-cover-tag">${mb.coverTag}</span>
+          <span class="menu-cover-tag">${esc(mb.coverTag || "")}</span>
           <div class="menu-cover-crest">
-            <img class="menu-cover-logo" src="${mb.coverLogo}" alt="${data.restaurant.name} emblem logo" />
+            ${coverLogoUrl ? `<img class="menu-cover-logo" src="${esc(coverLogoUrl)}" alt="${esc(rest.name || "NaCl")} emblem logo" />` : ""}
           </div>
           <div class="menu-cover-title-group">
-            <h3 class="menu-cover-headline">${mb.coverHeadline}</h3>
-            <p class="menu-cover-sub">${mb.coverSubline}</p>
+            <h3 class="menu-cover-headline">${esc(mb.coverHeadline || "")}</h3>
+            <p class="menu-cover-sub">${esc(mb.coverSubline || "")}</p>
           </div>
           <span class="menu-cover-hint">SCROLL OR PICK A CHAPTER ↓</span>
         </div>
         <div class="menu-leaf-face menu-leaf-face--back">
           <div class="menu-page-pad">
-            <div class="menu-left-photo" data-menu-photo-bg="${mb.welcomeImageColor || "#5C2212"}">
-              ${mb.welcomeImage ? `<img src="${mb.welcomeImage}" alt="${data.restaurant.name}" loading="lazy" />` : ""}
-              <span class="menu-left-photo-label">${mb.welcomeImageLabel}</span>
+            <div class="menu-left-photo" data-menu-photo-bg="${esc(mb.welcomeImageColor || "#5C2212")}">
+              ${welcomeImgUrl ? `<img src="${esc(welcomeImgUrl)}" alt="${esc(rest.name || "NaCl")}" loading="lazy" />` : ""}
+              <span class="menu-left-photo-label">${esc(mb.welcomeImageLabel || "")}</span>
             </div>
-            <h3 class="menu-left-title">${mb.welcomeTitle} <span class="menu-left-title-gold">${mb.welcomeHighlight}</span></h3>
-            <p class="menu-left-copy">${mb.welcomeCopy}</p>
+            <span class="menu-left-kicker">${esc(rest.city || "BURHANPUR")} · EST. KITCHEN</span>
+            <h3 class="menu-left-title">${esc(mb.welcomeTitle || "")} <span class="menu-left-title-gold">${esc(mb.welcomeHighlight || "")}</span></h3>
+            <p class="menu-left-copy">${esc(mb.welcomeCopy || "")}</p>
             <ul class="menu-index-list">${indexListHtml}</ul>
             <div class="menu-page-num tabular-nums">02</div>
           </div>
@@ -948,7 +1125,7 @@
       `<button type="button" class="menu-chip-btn is-active" data-menu-jump="0" aria-current="true">COVER</button>`,
       ...chapters.map(
         (ch, idx) =>
-          `<button type="button" class="menu-chip-btn" data-menu-jump="${idx + 1}" aria-current="false">${ch.chipLabel}</button>`
+          `<button type="button" class="menu-chip-btn" data-menu-jump="${idx + 1}" aria-current="false">${esc(ch.chipLabel || ch.title || "")}</button>`
       )
     ].join("");
 
@@ -956,8 +1133,8 @@
       <section id="menu-book" class="section-shell menu-book-section surface-white" aria-labelledby="heading-menu-book">
         <div id="menu-book-sticky" class="menu-book-sticky">
           <header class="menu-book-header">
-            <div class="menu-book-eyebrow">${mb.eyebrow}</div>
-            <h2 id="heading-menu-book" class="menu-book-heading">${mb.headingLeft} <span class="menu-book-heading-gold">${mb.headingRight}</span></h2>
+            <div class="menu-book-eyebrow">${esc(mb.eyebrow || "THE MENU")}</div>
+            <h2 id="heading-menu-book" class="menu-book-heading">${esc(mb.headingLeft || "OPEN THE")} <span class="menu-book-heading-gold">${esc(mb.headingRight || "BOOK")}</span></h2>
           </header>
 
           <div class="menu-book-stage">
@@ -991,7 +1168,7 @@
       return doubled
         .map(
           (w) =>
-            `<span class="fs-marquee-word ${styleClass}">${w}</span><span class="fs-marquee-star" aria-hidden="true">✦</span>`
+            `<span class="fs-marquee-word ${styleClass}">${esc(w)}</span><span class="fs-marquee-star" aria-hidden="true">✦</span>`
         )
         .join("");
     }
@@ -1009,11 +1186,11 @@
 
         <div class="container fs-frame-container">
           <div id="fs-wipe-frame" class="fs-wipe-frame">
-            <div class="fs-layer fs-layer--steam" data-fs-bg="${steam.placeholderColor || "#23362B"}">
+            <div class="fs-layer fs-layer--steam" data-fs-bg="${esc(steam.placeholderColor || "#23362B")}">
               <video
                 class="fs-video"
-                data-src="${steam.video || ""}"
-                data-src-mobile="${steam.videoMobile || steam.video || ""}"
+                data-src="${esc(safeUrl(steam.video, false))}"
+                data-src-mobile="${esc(safeUrl(steam.videoMobile || steam.video, false))}"
                 muted
                 loop
                 playsinline
@@ -1021,17 +1198,17 @@
               ></video>
               <div class="fs-station-texture fs-station-texture--steam" aria-hidden="true"></div>
               <div class="fs-station-badge fs-station-badge--steam">
-                <span class="fs-station-num tabular-nums">${steam.index || "02"}</span>
-                <span class="fs-station-title">${steam.label || "STEAM"}</span>
-                <span class="fs-station-caption">${steam.caption || ""}</span>
+                <span class="fs-station-num tabular-nums">${esc(steam.index || "02")}</span>
+                <span class="fs-station-title">${esc(steam.label || "STEAM")}</span>
+                <span class="fs-station-caption">${esc(steam.caption || "")}</span>
               </div>
             </div>
 
-            <div class="fs-layer fs-layer--fire" data-fs-bg="${fire.placeholderColor || "#5C1B12"}">
+            <div class="fs-layer fs-layer--fire" data-fs-bg="${esc(fire.placeholderColor || "#5C1B12")}">
               <video
                 class="fs-video"
-                data-src="${fire.video || ""}"
-                data-src-mobile="${fire.videoMobile || fire.video || ""}"
+                data-src="${esc(safeUrl(fire.video, false))}"
+                data-src-mobile="${esc(safeUrl(fire.videoMobile || fire.video, false))}"
                 muted
                 loop
                 playsinline
@@ -1039,9 +1216,9 @@
               ></video>
               <div class="fs-station-texture fs-station-texture--fire" aria-hidden="true"></div>
               <div class="fs-station-badge fs-station-badge--fire">
-                <span class="fs-station-num tabular-nums">${fire.index || "01"}</span>
-                <span class="fs-station-title">${fire.label || "FIRE"}</span>
-                <span class="fs-station-caption">${fire.caption || ""}</span>
+                <span class="fs-station-num tabular-nums">${esc(fire.index || "01")}</span>
+                <span class="fs-station-title">${esc(fire.label || "FIRE")}</span>
+                <span class="fs-station-caption">${esc(fire.caption || "")}</span>
               </div>
             </div>
 
@@ -1049,12 +1226,12 @@
 
             <div class="fs-center-overlay">
               <h2 id="heading-fire-steam" class="fs-headline">
-                ${fs.headlineTop || "TWO STATIONS."}
-                <span class="fs-headline-gold">${fs.headlineHighlight || "ONE KITCHEN."}</span>
+                ${esc(fs.headlineTop || "TWO STATIONS.")}
+                <span class="fs-headline-gold">${esc(fs.headlineHighlight || "ONE KITCHEN.")}</span>
               </h2>
-              <p class="fs-subtitle">${fs.subtitle || ""}</p>
-              <a class="fs-cta" href="${fs.ctaHref || "#booking"}">
-                <span>${fs.ctaLabel || "Book a reservation"}</span>
+              <p class="fs-subtitle">${esc(fs.subtitle || "")}</p>
+              <a class="fs-cta" href="${esc(safeUrl(fs.ctaHref, false) || "#booking")}">
+                <span>${esc(fs.ctaLabel || "Book a reservation")}</span>
                 <span aria-hidden="true">→</span>
               </a>
             </div>
@@ -1093,16 +1270,19 @@
     const defaultGuests = Number(booking.defaultGuests) || 2;
     const minGuests = Number(booking.minGuests) || 1;
     const maxGuests = Number(booking.maxGuests) || 20;
+    const coverImgUrl = safeUrl(booking.coverImage, false);
+    const defaultMailto = `mailto:${encodeURIComponent(rest.email || "info@naclburhanpur.com")}`;
 
-    const coverMedia = booking.coverImage
-      ? `<img class="booking-cover-img" src="${booking.coverImage}" alt="${rest.shortName || "NaCl"} dining room" loading="lazy" />`
+    const coverMedia = coverImgUrl
+      ? `<img class="booking-cover-img" src="${esc(coverImgUrl)}" alt="${esc(rest.shortName || "NaCl")} dining room" loading="lazy" />`
       : "";
 
     const zoneChipsHtml = zones
       .map((zone, idx) => {
         const isFirst = idx === 0;
-        const thumbImg = zone.image
-          ? `<img src="${zone.image}" alt="${zone.name}" loading="lazy" />`
+        const zoneImgUrl = safeUrl(zone.image, false);
+        const thumbImg = zoneImgUrl
+          ? `<img src="${esc(zoneImgUrl)}" alt="${esc(zone.name)}" loading="lazy" />`
           : "";
         const initials = (zone.name || "Z")
           .split(/\s+/)
@@ -1115,16 +1295,16 @@
           <button
             type="button"
             class="booking-zone-chip${isFirst ? " is-selected" : ""}"
-            data-zone-id="${zone.id}"
+            data-zone-id="${esc(zone.id)}"
             aria-pressed="${isFirst ? "true" : "false"}"
           >
-            <span class="booking-zone-thumb" data-zone-bg="${zone.placeholderColor || "#660718"}">
-              <span aria-hidden="true">${initials}</span>
+            <span class="booking-zone-thumb" data-zone-bg="${esc(zone.placeholderColor || "#660718")}">
+              <span aria-hidden="true">${esc(initials)}</span>
               ${thumbImg}
             </span>
             <span class="booking-zone-info">
-              <span class="booking-zone-name">${zone.name}</span>
-              <span class="booking-zone-cap">${zone.caption || ""}</span>
+              <span class="booking-zone-name">${esc(zone.name)}</span>
+              <span class="booking-zone-cap">${esc(zone.caption || "")}</span>
             </span>
           </button>
         `;
@@ -1135,20 +1315,20 @@
       <section id="booking" class="section-shell surface-white booking-section" aria-labelledby="heading-booking">
         <div class="container booking-container">
           <div class="booking-card">
-            <aside class="booking-cover" data-booking-cover-bg="${booking.coverColor || "#660718"}">
+            <aside class="booking-cover" data-booking-cover-bg="${esc(booking.coverColor || "#660718")}">
               ${coverMedia}
               <div class="booking-cover-top">
-                <span class="booking-cover-eyebrow">${booking.eyebrow || "RESERVATIONS"}</span>
+                <span class="booking-cover-eyebrow">${esc(booking.eyebrow || "RESERVATIONS")}</span>
                 <h2 id="heading-booking" class="booking-cover-heading">
-                  ${booking.titleTop || "BOOK A"} <span>${booking.titleHighlight || "TABLE"}</span>
+                  ${esc(booking.titleTop || "BOOK A")} <span>${esc(booking.titleHighlight || "TABLE")}</span>
                 </h2>
-                <p class="booking-cover-sub">${booking.subtitle || ""}</p>
+                <p class="booking-cover-sub">${esc(booking.subtitle || "")}</p>
               </div>
               <div class="booking-cover-bottom">
                 <div class="booking-cover-meta">
-                  <div><strong>${booking.coverLabel || rest.name}</strong></div>
-                  <div>${data.openingHours ? data.openingHours.summary : ""}</div>
-                  <div>${rest.phone || ""} · ${rest.city || ""}</div>
+                  <div><strong>${esc(booking.coverLabel || rest.name || "")}</strong></div>
+                  <div>${esc(data.openingHours ? data.openingHours.summary : "")}</div>
+                  <div>${esc(rest.phone || "")} · ${esc(rest.city || "")}</div>
                 </div>
               </div>
             </aside>
@@ -1223,7 +1403,7 @@
             <div class="booking-ticket-col">
               <div id="booking-ticket" class="booking-ticket" aria-live="polite">
                 <div class="booking-ticket-head">
-                  <span class="booking-ticket-brand">${rest.shortName || "NaCl"} · TABLE PASS</span>
+                  <span class="booking-ticket-brand">${esc(rest.shortName || "NaCl")} · TABLE PASS</span>
                   <span id="booking-ticket-status" class="booking-ticket-status">DRAFT</span>
                 </div>
 
@@ -1240,11 +1420,11 @@
                   </div>
                   <div class="booking-ticket-row">
                     <span class="booking-ticket-key">Guests</span>
-                    <span id="booking-ticket-guests" class="booking-ticket-val tabular-nums">${defaultGuests} Guests</span>
+                    <span id="booking-ticket-guests" class="booking-ticket-val tabular-nums">${defaultGuests} ${defaultGuests === 1 ? "Guest" : "Guests"}</span>
                   </div>
                   <div class="booking-ticket-row">
                     <span class="booking-ticket-key">Seating</span>
-                    <span id="booking-ticket-zone" class="booking-ticket-val">${zones[0] ? zones[0].name : "Main Dining"}</span>
+                    <span id="booking-ticket-zone" class="booking-ticket-val">${esc(zones[0] ? zones[0].name : "Main Dining Room")}</span>
                   </div>
                   <div class="booking-ticket-row">
                     <span class="booking-ticket-key">Guest</span>
@@ -1269,7 +1449,7 @@
                   <p id="booking-confirm-title" class="booking-confirm-title">Table Requested</p>
                   <p id="booking-confirm-summary" class="booking-confirm-note"></p>
                   <div class="booking-confirm-actions">
-                    <a id="booking-mailto-link" class="booking-mailto-btn" href="#">Send via Email →</a>
+                    <a id="booking-mailto-link" class="booking-mailto-btn" href="${esc(defaultMailto)}">Send via Email →</a>
                     <button type="button" id="booking-copy-btn" class="booking-copy-btn">Copy Details</button>
                   </div>
                   <button type="button" id="booking-reset-btn" class="booking-reset-btn">Edit reservation details</button>
@@ -1316,21 +1496,21 @@
         if (sec.id === "booking") {
           return buildBookingMarkup();
         }
-        const surfaceClass = `surface-${sec.surface}`;
+        const surfaceClass = `surface-${sec.surface || "white"}`;
         const previews = getSectionDataPreview(sec.id)
-          .map((item) => `<span class="placeholder-tag">${item}</span>`)
+          .map((item) => `<span class="placeholder-tag">${esc(item)}</span>`)
           .join("");
 
         return `
-          <section id="${sec.id}" class="section-shell ${surfaceClass}" aria-labelledby="heading-${sec.id}">
+          <section id="${esc(sec.id)}" class="section-shell ${esc(surfaceClass)}" aria-labelledby="heading-${esc(sec.id)}">
             <div class="container">
               <div class="placeholder-frame">
                 <div class="placeholder-top">
-                  <span class="eyebrow">Section ${sec.number} · Placeholder</span>
-                  <span class="placeholder-index tabular-nums">${sec.number} / ${String(data.sections.length).padStart(2, "0")}</span>
+                  <span class="eyebrow">Section ${esc(sec.number)} · Placeholder</span>
+                  <span class="placeholder-index tabular-nums">${esc(sec.number)} / ${String(data.sections.length).padStart(2, "0")}</span>
                 </div>
-                <h2 id="heading-${sec.id}" class="placeholder-title">${sec.title}</h2>
-                <p class="placeholder-summary">${sec.summary}</p>
+                <h2 id="heading-${esc(sec.id)}" class="placeholder-title">${esc(sec.title)}</h2>
+                <p class="placeholder-summary">${esc(sec.summary)}</p>
                 <div class="placeholder-data-strip">${previews}</div>
               </div>
             </div>
@@ -1338,6 +1518,8 @@
         `;
       })
       .join("");
+
+    wireMediaFallbacks(container);
   }
 
   /* ------------------------------------------------------------------------
@@ -1452,9 +1634,9 @@
 
         inner.innerHTML = `
           <div class="plate-placeholder-label">
-            <span class="plate-placeholder-num tabular-nums">${dish.number}</span>
-            <span class="plate-placeholder-name">${dish.name}</span>
-            <span class="plate-placeholder-price tabular-nums">${data.restaurant.currency}${dish.price}</span>
+            <span class="plate-placeholder-num tabular-nums">${esc(dish.number || String(i + 1).padStart(2, "0"))}</span>
+            <span class="plate-placeholder-name">${esc(dish.name)}</span>
+            <span class="plate-placeholder-price tabular-nums">${esc((data.restaurant && data.restaurant.currency) || "₹")}${Number(dish.price) || 0}</span>
           </div>
         `;
 
@@ -1498,20 +1680,20 @@
       if (counterEl) {
         counterEl.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
       }
-      if (categoryEl) categoryEl.textContent = dish.category;
+      if (categoryEl) categoryEl.textContent = dish.category || "";
 
       if (titleEl) {
         titleEl.classList.add("is-switching");
         clearTimeout(titleSwitchTimer);
         titleSwitchTimer = setTimeout(() => {
-          if (titleTopEl) titleTopEl.textContent = dish.titleTop;
-          if (titleHighlightEl) titleHighlightEl.textContent = dish.titleHighlight;
+          if (titleTopEl) titleTopEl.textContent = dish.titleTop || "";
+          if (titleHighlightEl) titleHighlightEl.textContent = dish.titleHighlight || "";
           titleEl.classList.remove("is-switching");
         }, 90);
       }
 
-      if (descEl) descEl.textContent = dish.shortDesc;
-      if (priceEl) priceEl.textContent = `${data.restaurant.currency}${dish.price}`;
+      if (descEl) descEl.textContent = dish.shortDesc || "";
+      if (priceEl) priceEl.textContent = `${(data.restaurant && data.restaurant.currency) || "₹"}${Number(dish.price) || 0}`;
       if (dietEl) {
         dietEl.className = "diet-mark" + (dish.diet === "non-veg" ? " diet-mark--non-veg" : "");
         const dietLabel = dish.diet === "non-veg" ? "Non-vegetarian" : "Vegetarian";
@@ -1543,6 +1725,7 @@
     /* Pointer Drag-to-Spin */
     let isDragging = false;
     let dragMoved = false;
+    let activePointerId = null;
     let dragStartAngle = 0;
     let dragStartRotation = 0;
 
@@ -1557,12 +1740,13 @@
       if (e.button !== 0 && e.pointerType === "mouse") return;
       isDragging = true;
       dragMoved = false;
+      activePointerId = e.pointerId;
       dragStartAngle = getPointerAngle(e.clientX, e.clientY);
       dragStartRotation = currentRotation;
     });
 
     window.addEventListener("pointermove", (e) => {
-      if (!isDragging) return;
+      if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
       const angle = getPointerAngle(e.clientX, e.clientY);
       let delta = angle - dragStartAngle;
       if (delta > 180) delta -= 360;
@@ -1571,6 +1755,9 @@
       if (Math.abs(delta) > 3.5 && !dragMoved) {
         dragMoved = true;
         wheelAnchor.classList.add("is-dragging");
+        try {
+          if (activePointerId !== null) wheelAnchor.setPointerCapture(activePointerId);
+        } catch (_) {}
       }
 
       if (dragMoved) {
@@ -1578,10 +1765,18 @@
       }
     });
 
-    function finishDrag() {
+    function finishDrag(e) {
       if (!isDragging) return;
+      if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+      const capturedId = activePointerId;
       isDragging = false;
+      activePointerId = null;
       wheelAnchor.classList.remove("is-dragging");
+      if (capturedId !== null) {
+        try {
+          wheelAnchor.releasePointerCapture(capturedId);
+        } catch (_) {}
+      }
 
       if (dragMoved) {
         const nearestStep = Math.round(-currentRotation / stepDeg);
@@ -1599,26 +1794,27 @@
     function openDishInspector(index) {
       if (!inspector) return;
       const dish = dishes[index];
+      if (!dish) return;
 
       if (inspectorIndex) {
         inspectorIndex.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
       }
-      if (inspectorCategory) inspectorCategory.textContent = dish.category;
-      if (inspectorTitleTop) inspectorTitleTop.textContent = dish.titleTop;
-      if (inspectorTitleHighlight) inspectorTitleHighlight.textContent = dish.titleHighlight;
-      if (inspectorDesc) inspectorDesc.textContent = dish.shortDesc;
-      if (inspectorNotes) inspectorNotes.textContent = dish.notes;
-      if (inspectorPrice) inspectorPrice.textContent = `${data.restaurant.currency}${dish.price}`;
+      if (inspectorCategory) inspectorCategory.textContent = dish.category || "";
+      if (inspectorTitleTop) inspectorTitleTop.textContent = dish.titleTop || "";
+      if (inspectorTitleHighlight) inspectorTitleHighlight.textContent = dish.titleHighlight || "";
+      if (inspectorDesc) inspectorDesc.textContent = dish.shortDesc || "";
+      if (inspectorNotes) inspectorNotes.textContent = dish.notes || "";
+      if (inspectorPrice) inspectorPrice.textContent = `${(data.restaurant && data.restaurant.currency) || "₹"}${Number(dish.price) || 0}`;
       if (inspectorDiet) {
         inspectorDiet.className = "diet-mark" + (dish.diet === "non-veg" ? " diet-mark--non-veg" : "");
       }
 
       if (inspectorPlateInner) {
-        inspectorPlateInner.style.backgroundColor = dish.placeholderColor;
+        inspectorPlateInner.style.backgroundColor = dish.placeholderColor || "#660718";
         inspectorPlateInner.innerHTML = `
           <div class="plate-placeholder-label">
-            <span class="plate-placeholder-num tabular-nums">${dish.number}</span>
-            <span class="plate-placeholder-name">${dish.name}</span>
+            <span class="plate-placeholder-num tabular-nums">${esc(dish.number || String(index + 1).padStart(2, "0"))}</span>
+            <span class="plate-placeholder-name">${esc(dish.name)}</span>
           </div>
         `;
         attachProgressiveDishImage(inspectorPlateInner, dish);
@@ -1637,10 +1833,15 @@
         };
 
         inspectorSprites.innerHTML = "";
+        const spriteFallbackTypes = ["chilli", "anise", "garlic", "lime", "pepper", "leaf"];
         const sprites = dish.spiceSprites && dish.spiceSprites.length
-          ? dish.spiceSprites
+          ? dish.spiceSprites.map((item, idx) =>
+              typeof item === "string"
+                ? { type: item, label: (dish.ingredients && dish.ingredients[idx]) || item }
+                : item
+            )
           : (dish.ingredients || []).map((label, idx) => ({
-              type: ["chilli", "anise", "garlic", "lime", "pepper", "leaf"][idx % 6],
+              type: spriteFallbackTypes[idx % spriteFallbackTypes.length],
               label
             }));
         const stageRadius = window.innerWidth < 960 ? 106 : 148;
@@ -1648,7 +1849,7 @@
         sprites.forEach((item, idx) => {
           const sprite = document.createElement("div");
           sprite.className = "ingredient-sprite";
-          sprite.innerHTML = `${spiceArt[item.type] || spiceArt.chilli}<span class="ingredient-sprite-label">${item.label}</span>`;
+          sprite.innerHTML = `${spiceArt[item.type] || spiceArt.chilli}<span class="ingredient-sprite-label">${esc(item.label || "")}</span>`;
           const angleDeg = -90 + (360 / sprites.length) * idx + 15;
           const rad = (angleDeg * Math.PI) / 180;
           const tx = Math.cos(rad) * stageRadius;
@@ -1702,9 +1903,13 @@
       }
     });
 
+    let lastWheelWidth = window.innerWidth;
     window.addEventListener("resize", () => {
-      positionPlatesOnCircle();
-    });
+      if (window.innerWidth !== lastWheelWidth) {
+        lastWheelWidth = window.innerWidth;
+        positionPlatesOnCircle();
+      }
+    }, { passive: true });
 
     renderPlatesAndDashes();
   }
@@ -1726,7 +1931,7 @@
     const ticketTotalEl = document.getElementById("ticket-total-value");
     const ticketOrderBtn = document.getElementById("ticket-order-btn");
 
-    if (!tabsContainer || !dishListEl || !platesLayer) return;
+    if (!tabsContainer || !dishListEl || !platesLayer || !preOrder.tabs.length) return;
 
     const itemById = new Map(preOrder.items.map((item) => [item.id, item]));
     const order = {}; // dishId -> quantity
@@ -1745,7 +1950,7 @@
     let activeTab = preOrder.tabs[0].id;
 
     function formatRupees(amount) {
-      return `${data.restaurant.currency}${Number(amount).toLocaleString("en-IN")}`;
+      return `${(data.restaurant && data.restaurant.currency) || "₹"}${(Number(amount) || 0).toLocaleString("en-IN")}`;
     }
 
     function getNextFreeSpotIndex() {
@@ -1789,13 +1994,15 @@
 
         const thumbInner = document.createElement("div");
         thumbInner.className = "set-table-thumb-inner";
-        thumbInner.style.backgroundColor = dish.placeholderColor;
-        thumbInner.textContent = dish.name.split(" ").slice(0, 2).join(" ");
+        thumbInner.style.backgroundColor = dish.placeholderColor || "#7A1C24";
+        thumbInner.textContent = String(dish.name || "").split(" ").slice(0, 2).join(" ");
 
-        if (dish.image) {
+        const dishImgUrl = safeUrl(dish.image, false);
+        if (dishImgUrl) {
           const img = document.createElement("img");
-          img.src = dish.image;
+          img.src = dishImgUrl;
           img.alt = dish.name;
+          img.onerror = () => img.remove();
           thumbInner.prepend(img);
         }
         thumb.appendChild(thumbInner);
@@ -1811,10 +2018,10 @@
         info.className = "set-table-dish-info";
         info.innerHTML = `
           <div class="set-table-dish-title-row">
-            <h3 class="set-table-dish-name">${dish.name}</h3>
+            <h3 class="set-table-dish-name">${esc(dish.name)}</h3>
             <span class="diet-dot ${dish.diet === "non-veg" ? "diet-dot--non-veg" : ""}" aria-label="${dish.diet === "non-veg" ? "Non-vegetarian" : "Vegetarian"}"></span>
           </div>
-          <p class="set-table-dish-desc">${dish.shortDesc}</p>
+          <p class="set-table-dish-desc">${esc(dish.shortDesc || "")}</p>
         `;
 
         const actions = document.createElement("div");
@@ -1859,7 +2066,7 @@
         if (!dish) return;
         const qty = order[dishId];
         const spot = tableSpots[assignedSlotByDish[dishId]];
-        let plateEl = platesLayer.querySelector(`[data-dish-id="${dishId}"]`);
+        let plateEl = Array.from(platesLayer.children).find((el) => el.dataset.dishId === dishId) || null;
 
         if (!plateEl) {
           plateEl = document.createElement("div");
@@ -1877,13 +2084,18 @@
 
           const inner = document.createElement("div");
           inner.className = "set-table-plate-inner";
-          inner.style.backgroundColor = dish.placeholderColor;
-          inner.innerHTML = `<span class="set-table-plate-name">${dish.name}</span>`;
+          inner.style.backgroundColor = dish.placeholderColor || "#7A1C24";
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "set-table-plate-name";
+          nameSpan.textContent = dish.name;
+          inner.appendChild(nameSpan);
 
-          if (dish.image) {
+          const plateImgUrl = safeUrl(dish.image, false);
+          if (plateImgUrl) {
             const img = document.createElement("img");
-            img.src = dish.image;
+            img.src = plateImgUrl;
             img.alt = dish.name;
+            img.onerror = () => img.remove();
             inner.prepend(img);
           }
 
@@ -1920,9 +2132,10 @@
         const qty = order[dishId];
         const dish = itemById.get(dishId);
         if (!dish || qty <= 0) return;
+        const unitPrice = Number(dish.price) || 0;
         itemCount += qty;
-        total += dish.price * qty;
-        lines.push({ dish, qty, subtotal: dish.price * qty });
+        total += unitPrice * qty;
+        lines.push({ dish, qty, subtotal: unitPrice * qty });
       });
 
       return { itemCount, total, lines };
@@ -1951,9 +2164,13 @@
 
         const nameEl = document.createElement("span");
         nameEl.className = "table-ticket-item-name";
-        nameEl.innerHTML = qty > 1
-          ? `<span class="table-ticket-item-qty tabular-nums">${qty}×</span>${dish.name}`
-          : dish.name;
+        if (qty > 1) {
+          const qtySpan = document.createElement("span");
+          qtySpan.className = "table-ticket-item-qty tabular-nums";
+          qtySpan.textContent = `${qty}×`;
+          nameEl.appendChild(qtySpan);
+        }
+        nameEl.appendChild(document.createTextNode(dish.name));
 
         const priceEl = document.createElement("span");
         priceEl.className = "table-ticket-item-price tabular-nums";
@@ -2008,6 +2225,10 @@
       syncTablePlates(null, null);
       renderDishList();
       renderTicket();
+      if (window.NACL_PREORDER && window.NACL_PREORDER.source === "table") {
+        window.NACL_PREORDER = null;
+        window.dispatchEvent(new CustomEvent("nacl:preorder-updated", { detail: null }));
+      }
     }
 
     if (ticketClearBtn) {
@@ -2025,6 +2246,7 @@
         const summaryLine = `Pre-order · ${formatRupees(total)} · ${itemsPreview}`;
 
         window.NACL_PREORDER = {
+          source: "table",
           itemCount,
           total,
           lines: lines.map(({ dish, qty, subtotal }) => ({
@@ -2036,24 +2258,12 @@
           summaryLine
         };
 
+        window.dispatchEvent(new CustomEvent("nacl:preorder-updated", { detail: window.NACL_PREORDER }));
+
         const bookingSection = document.getElementById("booking");
         if (bookingSection) {
-          let preOrderBanner = document.getElementById("booking-preorder-line");
-          if (!preOrderBanner) {
-            preOrderBanner = document.createElement("div");
-            preOrderBanner.id = "booking-preorder-line";
-            preOrderBanner.className = "booking-preorder-line tabular-nums";
-            const targetHost =
-              bookingSection.querySelector(".placeholder-frame") ||
-              bookingSection.querySelector(".container") ||
-              bookingSection;
-            targetHost.appendChild(preOrderBanner);
-          }
-          preOrderBanner.innerHTML = `<strong>Pre-order attached:</strong> ${summaryLine}`;
           bookingSection.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-
-        window.dispatchEvent(new CustomEvent("nacl:preorder-updated", { detail: window.NACL_PREORDER }));
       });
     }
 
@@ -2080,9 +2290,10 @@
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           const video = entry.target;
-          const chosenSrc = isSmallOrSaveData
-            ? video.dataset.srcMobile || video.dataset.src
-            : video.dataset.src;
+          const chosenSrc = safeUrl(
+            isSmallOrSaveData ? video.dataset.srcMobile || video.dataset.src : video.dataset.src,
+            false
+          );
 
           if (chosenSrc && !video.getAttribute("src")) {
             video.setAttribute("src", chosenSrc);
@@ -2090,6 +2301,13 @@
               "canplay",
               () => {
                 video.classList.add("is-ready");
+              },
+              { once: true }
+            );
+            video.addEventListener(
+              "error",
+              () => {
+                video.removeAttribute("src");
               },
               { once: true }
             );
@@ -2141,34 +2359,25 @@
         const combo = comboById.get(btn.dataset.comboSelect);
         if (!combo) return;
 
-        const formattedPrice = `${data.restaurant.currency}${Number(combo.price).toLocaleString("en-IN")}`;
-        const summaryLine = `Combo · ${formattedPrice} · ${combo.title} (${combo.includes})`;
+        const cur = (data.restaurant && data.restaurant.currency) || "₹";
+        const comboPrice = Number(combo.price) || 0;
+        const formattedPrice = `${cur}${comboPrice.toLocaleString("en-IN")}`;
+        const summaryLine = `Combo · ${formattedPrice} · ${combo.title} (${combo.includes || ""})`;
 
         window.NACL_PREORDER = {
+          source: "combo",
           itemCount: 1,
-          total: combo.price,
-          lines: [{ id: combo.id, name: combo.title, qty: 1, subtotal: combo.price }],
+          total: comboPrice,
+          lines: [{ id: combo.id, name: combo.title, qty: 1, subtotal: comboPrice }],
           summaryLine
         };
 
+        window.dispatchEvent(new CustomEvent("nacl:preorder-updated", { detail: window.NACL_PREORDER }));
+
         const bookingSection = document.getElementById("booking");
         if (bookingSection) {
-          let preOrderBanner = document.getElementById("booking-preorder-line");
-          if (!preOrderBanner) {
-            preOrderBanner = document.createElement("div");
-            preOrderBanner.id = "booking-preorder-line";
-            preOrderBanner.className = "booking-preorder-line tabular-nums";
-            const targetHost =
-              bookingSection.querySelector(".placeholder-frame") ||
-              bookingSection.querySelector(".container") ||
-              bookingSection;
-            targetHost.appendChild(preOrderBanner);
-          }
-          preOrderBanner.innerHTML = `<strong>Combo selected:</strong> ${summaryLine}`;
           bookingSection.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-
-        window.dispatchEvent(new CustomEvent("nacl:preorder-updated", { detail: window.NACL_PREORDER }));
       });
     });
   }
@@ -2369,6 +2578,21 @@
       let canvasW = 0;
       let canvasH = 52;
       let lastTs = 0;
+      let cachedPhraseWidth = 300;
+      let cachedCharMetrics = [];
+
+      function updateCharCache(fontSize) {
+        if (!ctx) return;
+        ctx.font = `700 ${fontSize}px "Barlow Condensed", sans-serif`;
+        cachedCharMetrics = Array.from(ribbonPhrase).map((ch) => ({
+          ch,
+          w: ctx.measureText(ch).width
+        }));
+        cachedPhraseWidth = Math.max(
+          120,
+          cachedCharMetrics.reduce((acc, m) => acc + m.w, 0)
+        );
+      }
 
       function sizeRibbon() {
         const rect = ribbonCanvas.getBoundingClientRect();
@@ -2379,6 +2603,8 @@
         ribbonCanvas.height = Math.round(canvasH * dpr);
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const fontSize = canvasH < 45 ? 12 : 14;
+          updateCharCache(fontSize);
         }
       }
 
@@ -2454,18 +2680,16 @@
         }
         ctx.stroke();
 
-        // Scrolling text following the wave curve
+        // Scrolling text following the wave curve (cached char metrics)
         const fontSize = canvasH < 45 ? 12 : 14;
         ctx.font = `700 ${fontSize}px "Barlow Condensed", sans-serif`;
         ctx.textBaseline = "middle";
         ctx.textAlign = "left";
-        const phraseWidth = Math.max(120, ctx.measureText(ribbonPhrase).width);
-        let cursorX = -(ribbonOffset % phraseWidth);
+        let cursorX = -(ribbonOffset % cachedPhraseWidth);
 
-        while (cursorX < canvasW + phraseWidth) {
-          for (let c = 0; c < ribbonPhrase.length; c += 1) {
-            const ch = ribbonPhrase[c];
-            const cw = ctx.measureText(ch).width;
+        while (cursorX < canvasW + cachedPhraseWidth) {
+          for (let c = 0; c < cachedCharMetrics.length; c += 1) {
+            const { ch, w: cw } = cachedCharMetrics[c];
             const cx = cursorX + cw * 0.5;
             if (cx >= -24 && cx <= canvasW + 24) {
               const cy = waveY(cx);
@@ -2487,6 +2711,9 @@
       }
 
       sizeRibbon();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => updateCharCache(canvasH < 45 ? 12 : 14));
+      }
       window.addEventListener("resize", sizeRibbon, { passive: true });
 
       if (typeof IntersectionObserver !== "undefined") {
@@ -2635,10 +2862,15 @@
 
     window.addEventListener("scroll", wakeReelLoop, { passive: true });
 
+    let lastResizeW = window.innerWidth;
     let resizeTimer = null;
     window.addEventListener(
       "resize",
       () => {
+        if (window.innerWidth === lastResizeW && Math.abs((window.innerHeight || 900) - viewportH) < 120) {
+          return;
+        }
+        lastResizeW = window.innerWidth;
         if (resizeTimer) window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(measure, 80);
       },
@@ -2651,12 +2883,17 @@
 
     // Re-measure reelTop cleanly if earlier sections expand/collapse
     if (sectionsRoot && typeof ResizeObserver !== "undefined") {
+      let obsRaf = null;
       const rootObs = new ResizeObserver(() => {
-        const nextH = sectionsRoot.offsetHeight;
-        if (Math.abs(nextH - lastRootHeight) > 2) {
-          lastRootHeight = nextH;
-          measure();
-        }
+        if (obsRaf) return;
+        obsRaf = requestAnimationFrame(() => {
+          obsRaf = null;
+          const nextH = sectionsRoot.offsetHeight;
+          if (Math.abs(nextH - lastRootHeight) > 2) {
+            lastRootHeight = nextH;
+            measure();
+          }
+        });
       });
       rootObs.observe(sectionsRoot);
     }
@@ -2924,7 +3161,7 @@
     let sectionTop = 0;
     let sectionHeight = 1;
     let viewportH = window.innerHeight || 900;
-    let bookWidth = 860;
+    let bookWidth = 1000;
     let isMobile = window.innerWidth < 720;
 
     let currentP = 0;
@@ -2975,7 +3212,7 @@
       const rect = section.getBoundingClientRect();
       sectionTop = rect.top + window.scrollY;
       sectionHeight = targetHeight;
-      bookWidth = shell.offsetWidth || 860;
+      bookWidth = shell.offsetWidth || 1080;
 
       computeTargetFromScroll();
       if (reducedMotion) {
@@ -3167,10 +3404,15 @@
 
     window.addEventListener("scroll", wakeLoop, { passive: true });
 
+    let lastBookW = window.innerWidth;
     let resizeTimer = null;
     window.addEventListener(
       "resize",
       () => {
+        if (window.innerWidth === lastBookW && Math.abs((window.innerHeight || 900) - viewportH) < 120) {
+          return;
+        }
+        lastBookW = window.innerWidth;
         if (resizeTimer) window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(measure, 80);
       },
@@ -3182,12 +3424,17 @@
     }
 
     if (sectionsRoot && typeof ResizeObserver !== "undefined") {
+      let obsRaf = null;
       const rootObs = new ResizeObserver(() => {
-        const nextH = sectionsRoot.offsetHeight;
-        if (Math.abs(nextH - lastRootHeight) > 2) {
-          lastRootHeight = nextH;
-          measure();
-        }
+        if (obsRaf) return;
+        obsRaf = requestAnimationFrame(() => {
+          obsRaf = null;
+          const nextH = sectionsRoot.offsetHeight;
+          if (Math.abs(nextH - lastRootHeight) > 2) {
+            lastRootHeight = nextH;
+            measure();
+          }
+        });
       });
       rootObs.observe(sectionsRoot);
     }
@@ -3332,6 +3579,7 @@
 
     function endDrag(event) {
       if (!isDragging || event.pointerId !== activePointerId) return;
+      const capturedId = activePointerId;
       if (!dragLocked && Math.abs(event.clientX - dragStartX) < 6 && Math.abs(event.clientY - dragStartY) < 6) {
         hasInteracted = true;
         stopAutoSweep();
@@ -3341,6 +3589,9 @@
       dragLocked = false;
       activePointerId = null;
       frame.classList.remove("is-dragging");
+      try {
+        frame.releasePointerCapture(capturedId);
+      } catch (_) {}
     }
 
     frame.addEventListener("pointerup", endDrag);
@@ -3460,14 +3711,27 @@
     }
 
     function getSlotsForDay(dayObj) {
-      if (!dayObj || dayObj.isClosed) return [];
-      const [openH, closeH] = dayObj.hoursCfg.open24hIndex;
+      if (!dayObj || dayObj.isClosed || !dayObj.hoursCfg || !Array.isArray(dayObj.hoursCfg.open24hIndex)) return [];
+      const openH = Number(dayObj.hoursCfg.open24hIndex[0]);
+      const rawCloseH = Number(dayObj.hoursCfg.open24hIndex[1]);
+      if (!Number.isFinite(openH) || !Number.isFinite(rawCloseH)) return [];
+      const closeH = rawCloseH <= openH ? rawCloseH + 24 : rawCloseH;
       return allSlots
-        .filter((slot) => slot.hour24 >= openH && slot.hour24 <= closeH - 0.5)
-        .map((slot) => ({
-          ...slot,
-          isPast: dayObj.isToday && slot.hour24 <= nowHourFloat + 0.25
-        }));
+        .filter((slot) => {
+          const sh = Number(slot.hour24);
+          if (!Number.isFinite(sh)) return false;
+          const adjHour = sh < openH && rawCloseH <= openH ? sh + 24 : sh;
+          return adjHour >= openH && adjHour <= closeH - 0.5;
+        })
+        .map((slot) => {
+          const sh = Number(slot.hour24);
+          const adjHour = sh < openH && rawCloseH <= openH ? sh + 24 : sh;
+          const adjNow = nowHourFloat < openH && rawCloseH <= openH ? nowHourFloat + 24 : nowHourFloat;
+          return {
+            ...slot,
+            isPast: dayObj.isToday && adjHour <= adjNow + 0.25
+          };
+        });
     }
 
     const dayEntries = [];
@@ -3541,8 +3805,8 @@
           btn.title = "Closed on this day";
         }
         btn.innerHTML = `
-          <span class="booking-chip-day">${day.topLabel}</span>
-          <span class="booking-chip-date tabular-nums">${day.isClosed ? "Closed" : day.dateStr}</span>
+          <span class="booking-chip-day">${esc(day.topLabel)}</span>
+          <span class="booking-chip-date tabular-nums">${day.isClosed ? "Closed" : esc(day.dateStr)}</span>
         `;
         btn.addEventListener("click", () => {
           if (day.isClosed) return;
@@ -3837,14 +4101,35 @@
     if (copyBtn) {
       copyBtn.addEventListener("click", () => {
         const text = buildSummaryLines(state.lastRefId || "DRAFT").join("\n");
+        const markCopied = () => {
+          const prev = copyBtn.dataset.origLabel || copyBtn.textContent;
+          copyBtn.dataset.origLabel = prev;
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => {
+            copyBtn.textContent = prev;
+          }, 1800);
+        };
+        const fallbackCopy = () => {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            ta.style.left = "-9999px";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            ta.remove();
+            if (ok) markCopied();
+          } catch (_) {
+            // Clipboard unavailable
+          }
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => {
-            const prev = copyBtn.textContent;
-            copyBtn.textContent = "Copied!";
-            setTimeout(() => {
-              copyBtn.textContent = prev;
-            }, 1800);
-          }).catch(() => {});
+          navigator.clipboard.writeText(text).then(markCopied).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
         }
       });
     }
@@ -3875,36 +4160,37 @@
 
     const brandName = f.brandName || rest.name || "NaCl Restaurant";
     const address = f.address || rest.address || "";
-    const phone = f.phone || rest.phone || "";
-    const email = f.email || rest.email || "";
+    const phone = String(f.phone || rest.phone || "");
+    const email = String(f.email || rest.email || "");
 
     if (brandEl) brandEl.textContent = brandName;
     if (taglineEl) taglineEl.textContent = rest.tagline || "";
     if (addressEl) {
       addressEl.innerHTML = f.description
-        ? `<span>${f.description}</span><span>${address}</span>`
-        : address;
+        ? `<span>${esc(f.description)}</span><span>${esc(address)}</span>`
+        : esc(address);
     }
 
     if (hoursList) {
       if (f.hoursDaysLabel && f.hoursTimeLabel) {
-        hoursList.innerHTML = `<li class="tabular-nums"><strong>${f.hoursDaysLabel}:</strong> ${f.hoursTimeLabel}</li>`;
+        hoursList.innerHTML = `<li class="tabular-nums"><strong>${esc(f.hoursDaysLabel)}:</strong> ${esc(f.hoursTimeLabel)}</li>`;
       } else {
-        hoursList.innerHTML = data.openingHours.days
+        hoursList.innerHTML = ((data.openingHours && data.openingHours.days) || [])
           .map(
             (entry) =>
-              `<li class="tabular-nums"><strong>${entry.day}:</strong> ${entry.hours}</li>`
+              `<li class="tabular-nums"><strong>${esc(entry.day)}:</strong> ${esc(entry.hours)}</li>`
           )
           .join("");
       }
     }
 
     if (contactList) {
+      const cleanTel = phone.replace(/[^\d+]/g, "");
       contactList.innerHTML = `
-        <li>Phone: <a href="tel:${phone.replace(/\s+/g, "")}">${phone}</a></li>
-        <li>Email: <a href="mailto:${email}">${email}</a></li>
-        <li>Instagram: ${rest.instagram || "@naclburhanpur"}</li>
-        <li>City: ${f.madeInCity || rest.city || "Burhanpur"}</li>
+        <li>Phone: ${phone ? `<a href="tel:${esc(cleanTel)}">${esc(phone)}</a>` : "—"}</li>
+        <li>Email: ${email ? `<a href="mailto:${esc(encodeURIComponent(email).replace(/%40/g, "@"))}">${esc(email)}</a>` : "—"}</li>
+        <li>Instagram: ${esc(rest.instagram || "@naclburhanpur")}</li>
+        <li>City: ${esc(f.madeInCity || rest.city || "Burhanpur")}</li>
       `;
     }
 

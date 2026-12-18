@@ -30,6 +30,12 @@
       .replace(/'/g, "&#39;");
   }
 
+  function parseNum(val, fallback) {
+    if (val === "" || val === null || val === undefined) return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function formatRupees(n) {
     const cur = (state.data.restaurant && state.data.restaurant.currency) || "₹";
     return cur + (Number(n) || 0).toLocaleString("en-IN");
@@ -174,6 +180,26 @@
       "        else if (val !== undefined) out[key] = val;\n" +
       "      });\n" +
       "      return out;\n" +
+      "    }\n" +
+      "    var targetVer = window.NACL_DATA.heroDishesVersion;\n" +
+      "    if (targetVer && overrides.heroDishesVersion !== targetVer) {\n" +
+      "      var savedDishes = Array.isArray(overrides.dishes) ? overrides.dishes : null;\n" +
+      "      var looksLegacyDishes = !savedDishes || !savedDishes.length || savedDishes.some(function (d) {\n" +
+      "        return !d || !d.image || d.name === \"Smoked Dal NaCl\" || d.name === \"Burhanpuri Galouti Sliders\";\n" +
+      "      });\n" +
+      "      if (looksLegacyDishes) {\n" +
+      "        overrides.dishes = JSON.parse(JSON.stringify(window.NACL_DEFAULT_DATA.dishes));\n" +
+      "      }\n" +
+      "      var savedPreOrder = overrides.preOrder && Array.isArray(overrides.preOrder.items) ? overrides.preOrder.items : null;\n" +
+      "      var looksLegacyPreOrder = !savedPreOrder || !savedPreOrder.length || savedPreOrder.some(function (item) {\n" +
+      "        return item && (item.name === \"Burhanpuri Galouti Sliders\" || item.name === \"Truffle Malai Broccoli\");\n" +
+      "      });\n" +
+      "      if (looksLegacyPreOrder) {\n" +
+      "        if (!overrides.preOrder || typeof overrides.preOrder !== \"object\") overrides.preOrder = {};\n" +
+      "        overrides.preOrder.items = JSON.parse(JSON.stringify(window.NACL_DEFAULT_DATA.preOrder.items));\n" +
+      "      }\n" +
+      "      overrides.heroDishesVersion = targetVer;\n" +
+      "      try { localStorage.setItem(\"nacl_cms_overrides\", JSON.stringify(overrides)); } catch (_) {}\n" +
       "    }\n" +
       "    window.NACL_DATA = mergeDeep(window.NACL_DATA, overrides);\n" +
       "  } catch (err) {\n" +
@@ -889,7 +915,10 @@
         const closeEl = contentEl.querySelector(`[data-day-close="${idx}"]`);
         dayObj.closed = !!(closedEl && closedEl.checked);
         dayObj.hours = dayObj.closed ? "Closed" : (hoursEl ? hoursEl.value.trim() : dayObj.hours);
-        dayObj.open24hIndex = [Number(openEl ? openEl.value : 12) || 12, Number(closeEl ? closeEl.value : 23.5) || 23.5];
+        dayObj.open24hIndex = [
+          parseNum(openEl ? openEl.value : 12, 12),
+          parseNum(closeEl ? closeEl.value : 23.5, 23.5)
+        ];
       });
 
       if (!state.data.footer) state.data.footer = {};
@@ -1042,7 +1071,12 @@
         shortDesc: "Freshly crafted house specialty from the NaCl kitchen.",
         notes: "Served hot to order.",
         ingredients: ["Garlic", "Chilli", "Coriander"],
-        spiceSprites: ["chilli", "garlic", "lime", "anise"],
+        spiceSprites: [
+          { type: "chilli", label: "Red Chilli" },
+          { type: "garlic", label: "Roasted Garlic" },
+          { type: "lime", label: "Fresh Lime" },
+          { type: "anise", label: "Star Anise" }
+        ],
         placeholderColor: "#7A1C24",
         imageThumb: "",
         image: ""
@@ -1105,12 +1139,13 @@
         const idx = Number(form.dataset.heroForm);
         const fd = new FormData(form);
         const target = dishes[idx];
+        if (!target) return;
         target.name = String(fd.get("name") || "").trim();
         target.titleTop = String(fd.get("titleTop") || "").trim();
         target.titleHighlight = String(fd.get("titleHighlight") || "").trim();
         target.category = String(fd.get("category") || "").trim();
         target.diet = String(fd.get("diet") || "veg");
-        target.price = Math.max(0, Number(fd.get("price")) || 0);
+        target.price = Math.max(0, parseNum(fd.get("price"), 0));
         target.shortDesc = String(fd.get("shortDesc") || "").trim();
         target.notes = String(fd.get("notes") || "").trim();
         target.ingredients = String(fd.get("ingredients") || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -1302,7 +1337,7 @@
         const fd = new FormData(form);
         item.name = String(fd.get("name") || "").trim();
         item.tab = String(fd.get("tab") || item.tab);
-        item.price = Math.max(0, Number(fd.get("price")) || 0);
+        item.price = Math.max(0, parseNum(fd.get("price"), 0));
         item.diet = String(fd.get("diet") || "veg");
         item.image = String(fd.get("image") || "").trim();
         item.placeholderColor = String(fd.get("placeholderColor") || "#7A1C24");
@@ -1503,12 +1538,13 @@
         e.preventDefault();
         const idx = Number(form.dataset.cbForm);
         const c = combos[idx];
+        if (!c) return;
         const fd = new FormData(form);
         c.title = String(fd.get("title") || "").trim();
         c.tag = String(fd.get("tag") || "").trim();
         c.station = String(fd.get("station") || "").trim();
-        c.price = Math.max(0, Number(fd.get("price")) || 0);
-        c.oldPrice = Math.max(0, Number(fd.get("oldPrice")) || 0);
+        c.price = Math.max(0, parseNum(fd.get("price"), 0));
+        c.oldPrice = Math.max(0, parseNum(fd.get("oldPrice"), 0));
         c.rating = String(fd.get("rating") || "4.9").trim();
         c.includes = String(fd.get("includes") || "").trim();
         c.image = String(fd.get("image") || "").trim();
@@ -1988,10 +2024,11 @@
         e.preventDefault();
         const idx = Number(form.dataset.ckForm);
         const c = cocktails[idx];
+        if (!c) return;
         const fd = new FormData(form);
         c.name = String(fd.get("name") || "").trim();
         c.tag = String(fd.get("tag") || "").trim();
-        c.price = Math.max(0, Number(fd.get("price")) || 0);
+        c.price = Math.max(0, parseNum(fd.get("price"), 0));
         c.spirit = String(fd.get("spirit") || "").trim();
         c.image = String(fd.get("image") || "").trim();
         c.placeholderColor = String(fd.get("placeholderColor") || "#61121E");
@@ -2145,7 +2182,8 @@
                 <input name="subtitle" class="admin-input" value="${esc(ch.subtitle || "")}" />
               </div>
             </div>
-            <div class="admin-inline-actions">
+            <div class="admin-inline-actions" style="justify-content:space-between;">
+              ${chapters.length > 1 ? `<button type="button" id="btn-del-chapter" class="admin-btn admin-btn-danger admin-btn-sm">Delete This Chapter</button>` : `<span></span>`}
               <button type="submit" class="admin-btn admin-btn-secondary admin-btn-sm">Save Chapter Info</button>
             </div>
           </form>
@@ -2211,6 +2249,17 @@
       });
     }
 
+    const delChapBtn = document.getElementById("btn-del-chapter");
+    if (delChapBtn && chapters.length > 1) {
+      delChapBtn.addEventListener("click", () => {
+        chapters.splice(state.activeChapterIndex, 1);
+        state.activeChapterIndex = Math.max(0, state.activeChapterIndex - 1);
+        state.editingChapterDishIndex = -1;
+        saveOverrides(false);
+        renderAll();
+      });
+    }
+
     contentEl.querySelectorAll("[data-mb-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.mbEdit);
@@ -2233,10 +2282,11 @@
         e.preventDefault();
         const idx = Number(form.dataset.mbForm);
         const item = ch.items[idx];
+        if (!item) return;
         const fd = new FormData(form);
         item.name = String(fd.get("name") || "").trim();
         item.diet = String(fd.get("diet") || "veg");
-        item.price = Math.max(0, Number(fd.get("price")) || 0);
+        item.price = Math.max(0, parseNum(fd.get("price"), 0));
         item.desc = String(fd.get("desc") || "").trim();
         state.editingChapterDishIndex = -1;
         saveOverrides(false);
@@ -2259,7 +2309,7 @@
         (s, idx) => `
           <tr>
             <td><input class="admin-input" data-slot-label="${idx}" value="${esc(s.label)}" /></td>
-            <td><input type="number" step="0.25" min="0" max="24" class="admin-input tabular-nums" data-slot-h="${idx}" value="${Number(s.hour24) || 19}" /></td>
+            <td><input type="number" step="0.25" min="0" max="24" class="admin-input tabular-nums" data-slot-h="${idx}" value="${parseNum(s.hour24, 19)}" /></td>
             <td>
               <select class="admin-select" data-slot-session="${idx}">
                 <option value="Lunch"${s.session === "Lunch" ? " selected" : ""}>Lunch</option>
@@ -2395,7 +2445,7 @@
         const hEl = contentEl.querySelector(`[data-slot-h="${idx}"]`);
         const sesEl = contentEl.querySelector(`[data-slot-session="${idx}"]`);
         if (lEl) s.label = lEl.value.trim();
-        if (hEl) s.hour24 = Number(hEl.value) || 19;
+        if (hEl) s.hour24 = parseNum(hEl.value, 19);
         if (sesEl) s.session = sesEl.value;
       });
 
@@ -2433,6 +2483,11 @@
       localStorage.removeItem(STORAGE_KEY);
       state.data = clone(window.NACL_DEFAULT_DATA || window.NACL_DATA);
       window.NACL_DATA = clone(state.data);
+      state.dirty = false;
+      if (syncNoteEl) {
+        syncNoteEl.textContent = "Synced live";
+        syncNoteEl.classList.remove("is-dirty");
+      }
       notifyLiveTabs("cms-updated");
       renderAll();
       showToast("Reset to default js/data.js values.");
@@ -2517,16 +2572,51 @@
 
   if (mobileMenuBtn) mobileMenuBtn.addEventListener("click", toggleMobileDrawer);
   if (backdropEl) backdropEl.addEventListener("click", closeMobileDrawer);
+
+  if (contentEl) {
+    // Graceful fallback when an admin thumbnail image URL is broken
+    contentEl.addEventListener(
+      "error",
+      (ev) => {
+        const target = ev.target;
+        if (target && target.tagName === "IMG" && target.closest(".admin-thumb-swatch")) {
+          target.remove();
+        }
+      },
+      true
+    );
+
+    // Track unsaved edits when admin modifies any CMS form input
+    const trackDirty = (ev) => {
+      const t = ev.target;
+      if (!t || t.id === "bk-search" || t.id === "po-search" || t.classList.contains("booking-status-select")) return;
+      if (t.matches("input, textarea, select")) markDirty();
+    };
+    contentEl.addEventListener("input", trackDirty);
+    contentEl.addEventListener("change", trackDirty);
+  }
+
   if (topSaveBtn) {
     topSaveBtn.addEventListener("click", () => {
-      const formBtn = contentEl.querySelector("form button[type='submit'], #btn-save-restaurant, #btn-save-bk-cfg");
-      if (formBtn && state.activeSection === "restaurant") {
-        formBtn.click();
-      } else if (formBtn && state.activeSection === "booking-config") {
-        formBtn.click();
-      } else {
-        saveOverrides(false);
+      if (state.activeSection === "restaurant") {
+        const btn = document.getElementById("btn-save-restaurant");
+        if (btn) { btn.click(); return; }
       }
+      if (state.activeSection === "booking-config") {
+        const btn = document.getElementById("btn-save-bk-cfg");
+        if (btn) { btn.click(); return; }
+      }
+      const openInlineForm = contentEl && contentEl.querySelector(".admin-inline-editor, #form-kitchen-stage, #form-fire-steam, #form-reel-copy, #form-chapter-meta");
+      if (openInlineForm) {
+        if (typeof openInlineForm.requestSubmit === "function") {
+          openInlineForm.requestSubmit();
+        } else {
+          const submitBtn = openInlineForm.querySelector("button[type='submit']");
+          if (submitBtn) submitBtn.click();
+        }
+        return;
+      }
+      saveOverrides(false);
     });
   }
   if (sidebarExportJsBtn) sidebarExportJsBtn.addEventListener("click", downloadDataJs);
